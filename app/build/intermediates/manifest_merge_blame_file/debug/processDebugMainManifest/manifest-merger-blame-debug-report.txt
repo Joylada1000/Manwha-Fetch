@@ -1,0 +1,278 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    package="com.joylada.mahwafetch"
+4    android:versionCode="9"
+5    android:versionName="0.1.8" >
+6
+7    <uses-sdk
+7-->INJECTED
+8        android:minSdkVersion="26"
+8-->INJECTED
+9        android:targetSdkVersion="34" />
+9-->INJECTED
+10
+11    <uses-permission android:name="android.permission.INTERNET" />
+11-->C:\Joylada's project\Mahwa fetch\app version\Android\v0.1.8\app\src\main\AndroidManifest.xml:3:5-67
+11-->C:\Joylada's project\Mahwa fetch\app version\Android\v0.1.8\app\src\main\AndroidManifest.xml:3:22-64
+12    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+12-->C:\Joylada's project\Mahwa fetch\app version\Android\v0.1.8\app\src\main\AndroidManifest.xml:4:5-79
+12-->C:\Joylada's project\Mahwa fetch\app version\Android\v0.1.8\app\src\main\AndroidManifest.xml:4:22-76
+13    <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
+13-->C:\Joylada's project\Mahwa fetch\app version\Android\v0.1.8\app\src\main\AndroidManifest.xml:5:5-82
+13-->C:\Joylada's project\Mahwa fetch\app version\Android\v0.1.8\app\src\main\AndroidManifest.xml:5:22-79
+14    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+14-->C:\Joylada's project\Mahwa fetch\app version\Android\v0.1.8\app\src\main\AndroidManifest.xml:6:5-77
+14-->C:\Joylada's project\Mahwa fetch\app version\Android\v0.1.8\app\src\main\AndroidManifest.xml:6:22-74
+15    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+15-->C:\Joylada's project\Mahwa fetch\app version\Android\v0.1.8\app\src\main\AndroidManifest.xml:7:5-87
+15-->C:\Joylada's project\Mahwa fetch\app version\Android\v0.1.8\app\src\main\AndroidManifest.xml:7:22-84
+16    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+16-->C:\Joylada's project\Mahwa fetch\app version\Android\v0.1.8\app\src\main\AndroidManifest.xml:8:5-77
+16-->C:\Joylada's project\Mahwa fetch\app version\Android\v0.1.8\app\src\main\AndroidManifest.xml:8:22-74
+17    <uses-permission android:name="android.permission.WAKE_LOCK" />
+17-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:23:5-68
+17-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:23:22-65
+18    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+18-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:25:5-81
+18-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:25:22-78
+19
+20    <permission
+20-->[androidx.core:core:1.16.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\7265ce39cadf893f9dbaf4a479264ae5\transformed\core-1.16.0\AndroidManifest.xml:22:5-24:47
+21        android:name="com.joylada.mahwafetch.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+21-->[androidx.core:core:1.16.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\7265ce39cadf893f9dbaf4a479264ae5\transformed\core-1.16.0\AndroidManifest.xml:23:9-81
+22        android:protectionLevel="signature" />
+22-->[androidx.core:core:1.16.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\7265ce39cadf893f9dbaf4a479264ae5\transformed\core-1.16.0\AndroidManifest.xml:24:9-44
+23
+24    <uses-permission android:name="com.joylada.mahwafetch.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" />
+24-->[androidx.core:core:1.16.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\7265ce39cadf893f9dbaf4a479264ae5\transformed\core-1.16.0\AndroidManifest.xml:26:5-97
+24-->[androidx.core:core:1.16.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\7265ce39cadf893f9dbaf4a479264ae5\transformed\core-1.16.0\AndroidManifest.xml:26:22-94
+25
+26    <application
+26-->C:\Joylada's project\Mahwa fetch\app version\Android\v0.1.8\app\src\main\AndroidManifest.xml:10:5-38:19
+27        android:allowBackup="true"
+27-->C:\Joylada's project\Mahwa fetch\app version\Android\v0.1.8\app\src\main\AndroidManifest.xml:11:9-35
+28        android:appComponentFactory="androidx.core.app.CoreComponentFactory"
+28-->[androidx.core:core:1.16.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\7265ce39cadf893f9dbaf4a479264ae5\transformed\core-1.16.0\AndroidManifest.xml:28:18-86
+29        android:debuggable="true"
+30        android:extractNativeLibs="false"
+30-->INJECTED
+31        android:icon="@mipmap/codexfetch"
+31-->C:\Joylada's project\Mahwa fetch\app version\Android\v0.1.8\app\src\main\AndroidManifest.xml:14:9-42
+32        android:label="CodexFetch"
+32-->C:\Joylada's project\Mahwa fetch\app version\Android\v0.1.8\app\src\main\AndroidManifest.xml:12:9-35
+33        android:roundIcon="@mipmap/codexfetch"
+33-->C:\Joylada's project\Mahwa fetch\app version\Android\v0.1.8\app\src\main\AndroidManifest.xml:15:9-47
+34        android:supportsRtl="true"
+34-->C:\Joylada's project\Mahwa fetch\app version\Android\v0.1.8\app\src\main\AndroidManifest.xml:13:9-35
+35        android:theme="@style/Theme.MahwaFetch" >
+35-->C:\Joylada's project\Mahwa fetch\app version\Android\v0.1.8\app\src\main\AndroidManifest.xml:16:9-48
+36        <activity
+36-->C:\Joylada's project\Mahwa fetch\app version\Android\v0.1.8\app\src\main\AndroidManifest.xml:17:9-24:20
+37            android:name="com.joylada.mahwafetch.MainActivity"
+37-->C:\Joylada's project\Mahwa fetch\app version\Android\v0.1.8\app\src\main\AndroidManifest.xml:18:13-41
+38            android:exported="true" >
+38-->C:\Joylada's project\Mahwa fetch\app version\Android\v0.1.8\app\src\main\AndroidManifest.xml:19:13-36
+39            <intent-filter>
+39-->C:\Joylada's project\Mahwa fetch\app version\Android\v0.1.8\app\src\main\AndroidManifest.xml:20:13-23:29
+40                <action android:name="android.intent.action.MAIN" />
+40-->C:\Joylada's project\Mahwa fetch\app version\Android\v0.1.8\app\src\main\AndroidManifest.xml:21:17-69
+40-->C:\Joylada's project\Mahwa fetch\app version\Android\v0.1.8\app\src\main\AndroidManifest.xml:21:25-66
+41
+42                <category android:name="android.intent.category.LAUNCHER" />
+42-->C:\Joylada's project\Mahwa fetch\app version\Android\v0.1.8\app\src\main\AndroidManifest.xml:22:17-77
+42-->C:\Joylada's project\Mahwa fetch\app version\Android\v0.1.8\app\src\main\AndroidManifest.xml:22:27-74
+43            </intent-filter>
+44        </activity>
+45
+46        <service
+46-->C:\Joylada's project\Mahwa fetch\app version\Android\v0.1.8\app\src\main\AndroidManifest.xml:26:9-29:72
+47            android:name="com.joylada.mahwafetch.UserInitiatedDownloadJobService"
+47-->C:\Joylada's project\Mahwa fetch\app version\Android\v0.1.8\app\src\main\AndroidManifest.xml:27:13-60
+48            android:exported="false"
+48-->C:\Joylada's project\Mahwa fetch\app version\Android\v0.1.8\app\src\main\AndroidManifest.xml:28:13-37
+49            android:permission="android.permission.BIND_JOB_SERVICE" />
+49-->C:\Joylada's project\Mahwa fetch\app version\Android\v0.1.8\app\src\main\AndroidManifest.xml:29:13-69
+50
+51        <receiver
+51-->C:\Joylada's project\Mahwa fetch\app version\Android\v0.1.8\app\src\main\AndroidManifest.xml:30:9-32:40
+52            android:name="com.joylada.mahwafetch.BatchCancelReceiver"
+52-->C:\Joylada's project\Mahwa fetch\app version\Android\v0.1.8\app\src\main\AndroidManifest.xml:31:13-48
+53            android:exported="false" />
+53-->C:\Joylada's project\Mahwa fetch\app version\Android\v0.1.8\app\src\main\AndroidManifest.xml:32:13-37
+54
+55        <service
+55-->C:\Joylada's project\Mahwa fetch\app version\Android\v0.1.8\app\src\main\AndroidManifest.xml:33:9-37:61
+56            android:name="androidx.work.impl.foreground.SystemForegroundService"
+56-->C:\Joylada's project\Mahwa fetch\app version\Android\v0.1.8\app\src\main\AndroidManifest.xml:34:13-81
+57            android:directBootAware="false"
+57-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:48:13-44
+58            android:enabled="@bool/enable_system_foreground_service_default"
+58-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:49:13-77
+59            android:exported="false"
+59-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:50:13-37
+60            android:foregroundServiceType="dataSync" />
+60-->C:\Joylada's project\Mahwa fetch\app version\Android\v0.1.8\app\src\main\AndroidManifest.xml:35:13-53
+61
+62        <activity
+62-->[androidx.compose.ui:ui-tooling-android:1.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\778c216827cb05cef79f38b782d1b8db\transformed\ui-tooling\AndroidManifest.xml:23:9-25:39
+63            android:name="androidx.compose.ui.tooling.PreviewActivity"
+63-->[androidx.compose.ui:ui-tooling-android:1.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\778c216827cb05cef79f38b782d1b8db\transformed\ui-tooling\AndroidManifest.xml:24:13-71
+64            android:exported="true" />
+64-->[androidx.compose.ui:ui-tooling-android:1.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\778c216827cb05cef79f38b782d1b8db\transformed\ui-tooling\AndroidManifest.xml:25:13-36
+65
+66        <provider
+66-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:29:9-37:20
+67            android:name="androidx.startup.InitializationProvider"
+67-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:30:13-67
+68            android:authorities="com.joylada.mahwafetch.androidx-startup"
+68-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:31:13-68
+69            android:exported="false" >
+69-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:32:13-37
+70            <meta-data
+70-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:34:13-36:52
+71                android:name="androidx.work.WorkManagerInitializer"
+71-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:35:17-68
+72                android:value="androidx.startup" />
+72-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:36:17-49
+73            <meta-data
+73-->[androidx.emoji2:emoji2:1.4.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\24ddb68c6458e796a871dfbcf1b0e2a1\transformed\emoji2-1.4.0\AndroidManifest.xml:29:13-31:52
+74                android:name="androidx.emoji2.text.EmojiCompatInitializer"
+74-->[androidx.emoji2:emoji2:1.4.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\24ddb68c6458e796a871dfbcf1b0e2a1\transformed\emoji2-1.4.0\AndroidManifest.xml:30:17-75
+75                android:value="androidx.startup" />
+75-->[androidx.emoji2:emoji2:1.4.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\24ddb68c6458e796a871dfbcf1b0e2a1\transformed\emoji2-1.4.0\AndroidManifest.xml:31:17-49
+76            <meta-data
+76-->[androidx.lifecycle:lifecycle-process:2.9.4] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\39f37d5ca645fca20a53294bd98111a2\transformed\lifecycle-process-2.9.4\AndroidManifest.xml:29:13-31:52
+77                android:name="androidx.lifecycle.ProcessLifecycleInitializer"
+77-->[androidx.lifecycle:lifecycle-process:2.9.4] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\39f37d5ca645fca20a53294bd98111a2\transformed\lifecycle-process-2.9.4\AndroidManifest.xml:30:17-78
+78                android:value="androidx.startup" />
+78-->[androidx.lifecycle:lifecycle-process:2.9.4] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\39f37d5ca645fca20a53294bd98111a2\transformed\lifecycle-process-2.9.4\AndroidManifest.xml:31:17-49
+79            <meta-data
+79-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\1350c10e3659b74ada17d722d3d3475e\transformed\profileinstaller-1.4.0\AndroidManifest.xml:29:13-31:52
+80                android:name="androidx.profileinstaller.ProfileInstallerInitializer"
+80-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\1350c10e3659b74ada17d722d3d3475e\transformed\profileinstaller-1.4.0\AndroidManifest.xml:30:17-85
+81                android:value="androidx.startup" />
+81-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\1350c10e3659b74ada17d722d3d3475e\transformed\profileinstaller-1.4.0\AndroidManifest.xml:31:17-49
+82        </provider>
+83
+84        <service
+84-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:39:9-45:35
+85            android:name="androidx.work.impl.background.systemjob.SystemJobService"
+85-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:40:13-84
+86            android:directBootAware="false"
+86-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:41:13-44
+87            android:enabled="@bool/enable_system_job_service_default"
+87-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:42:13-70
+88            android:exported="true"
+88-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:43:13-36
+89            android:permission="android.permission.BIND_JOB_SERVICE" />
+89-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:44:13-69
+90
+91        <receiver
+91-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:54:9-59:35
+92            android:name="androidx.work.impl.utils.ForceStopRunnable$BroadcastReceiver"
+92-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:55:13-88
+93            android:directBootAware="false"
+93-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:56:13-44
+94            android:enabled="true"
+94-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:57:13-35
+95            android:exported="false" />
+95-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:58:13-37
+96        <receiver
+96-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:60:9-69:20
+97            android:name="androidx.work.impl.background.systemalarm.RescheduleReceiver"
+97-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:61:13-88
+98            android:directBootAware="false"
+98-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:62:13-44
+99            android:enabled="false"
+99-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:63:13-36
+100            android:exported="false" >
+100-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:64:13-37
+101            <intent-filter>
+101-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:66:13-68:29
+102                <action android:name="android.intent.action.BOOT_COMPLETED" />
+102-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:67:17-79
+102-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:67:25-76
+103            </intent-filter>
+104        </receiver>
+105        <receiver
+105-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:70:9-80:20
+106            android:name="androidx.work.impl.diagnostics.DiagnosticsReceiver"
+106-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:71:13-78
+107            android:directBootAware="false"
+107-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:72:13-44
+108            android:enabled="true"
+108-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:73:13-35
+109            android:exported="true"
+109-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:74:13-36
+110            android:permission="android.permission.DUMP" >
+110-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:75:13-57
+111            <intent-filter>
+111-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:77:13-79:29
+112                <action android:name="androidx.work.diagnostics.REQUEST_DIAGNOSTICS" />
+112-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:78:17-88
+112-->[androidx.work:work-runtime:2.12.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\5a5bf8a869591df278094d0f7f68086c\transformed\work-runtime-2.12.0\AndroidManifest.xml:78:25-85
+113            </intent-filter>
+114        </receiver>
+115
+116        <uses-library
+116-->[androidx.window:window:1.5.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\d1178d1e63a69385377f2f6adbd08544\transformed\window-1.5.0\AndroidManifest.xml:23:9-25:40
+117            android:name="androidx.window.extensions"
+117-->[androidx.window:window:1.5.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\d1178d1e63a69385377f2f6adbd08544\transformed\window-1.5.0\AndroidManifest.xml:24:13-54
+118            android:required="false" />
+118-->[androidx.window:window:1.5.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\d1178d1e63a69385377f2f6adbd08544\transformed\window-1.5.0\AndroidManifest.xml:25:13-37
+119        <uses-library
+119-->[androidx.window:window:1.5.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\d1178d1e63a69385377f2f6adbd08544\transformed\window-1.5.0\AndroidManifest.xml:26:9-28:40
+120            android:name="androidx.window.sidecar"
+120-->[androidx.window:window:1.5.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\d1178d1e63a69385377f2f6adbd08544\transformed\window-1.5.0\AndroidManifest.xml:27:13-51
+121            android:required="false" />
+121-->[androidx.window:window:1.5.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\d1178d1e63a69385377f2f6adbd08544\transformed\window-1.5.0\AndroidManifest.xml:28:13-37
+122
+123        <service
+123-->[androidx.room:room-runtime-android:2.7.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\ea429c07f16f8ec474a2443be90862a5\transformed\room-runtime-release\AndroidManifest.xml:24:9-28:63
+124            android:name="androidx.room.MultiInstanceInvalidationService"
+124-->[androidx.room:room-runtime-android:2.7.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\ea429c07f16f8ec474a2443be90862a5\transformed\room-runtime-release\AndroidManifest.xml:25:13-74
+125            android:directBootAware="true"
+125-->[androidx.room:room-runtime-android:2.7.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\ea429c07f16f8ec474a2443be90862a5\transformed\room-runtime-release\AndroidManifest.xml:26:13-43
+126            android:exported="false" />
+126-->[androidx.room:room-runtime-android:2.7.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\ea429c07f16f8ec474a2443be90862a5\transformed\room-runtime-release\AndroidManifest.xml:27:13-37
+127
+128        <receiver
+128-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\1350c10e3659b74ada17d722d3d3475e\transformed\profileinstaller-1.4.0\AndroidManifest.xml:34:9-52:20
+129            android:name="androidx.profileinstaller.ProfileInstallReceiver"
+129-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\1350c10e3659b74ada17d722d3d3475e\transformed\profileinstaller-1.4.0\AndroidManifest.xml:35:13-76
+130            android:directBootAware="false"
+130-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\1350c10e3659b74ada17d722d3d3475e\transformed\profileinstaller-1.4.0\AndroidManifest.xml:36:13-44
+131            android:enabled="true"
+131-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\1350c10e3659b74ada17d722d3d3475e\transformed\profileinstaller-1.4.0\AndroidManifest.xml:37:13-35
+132            android:exported="true"
+132-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\1350c10e3659b74ada17d722d3d3475e\transformed\profileinstaller-1.4.0\AndroidManifest.xml:38:13-36
+133            android:permission="android.permission.DUMP" >
+133-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\1350c10e3659b74ada17d722d3d3475e\transformed\profileinstaller-1.4.0\AndroidManifest.xml:39:13-57
+134            <intent-filter>
+134-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\1350c10e3659b74ada17d722d3d3475e\transformed\profileinstaller-1.4.0\AndroidManifest.xml:40:13-42:29
+135                <action android:name="androidx.profileinstaller.action.INSTALL_PROFILE" />
+135-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\1350c10e3659b74ada17d722d3d3475e\transformed\profileinstaller-1.4.0\AndroidManifest.xml:41:17-91
+135-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\1350c10e3659b74ada17d722d3d3475e\transformed\profileinstaller-1.4.0\AndroidManifest.xml:41:25-88
+136            </intent-filter>
+137            <intent-filter>
+137-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\1350c10e3659b74ada17d722d3d3475e\transformed\profileinstaller-1.4.0\AndroidManifest.xml:43:13-45:29
+138                <action android:name="androidx.profileinstaller.action.SKIP_FILE" />
+138-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\1350c10e3659b74ada17d722d3d3475e\transformed\profileinstaller-1.4.0\AndroidManifest.xml:44:17-85
+138-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\1350c10e3659b74ada17d722d3d3475e\transformed\profileinstaller-1.4.0\AndroidManifest.xml:44:25-82
+139            </intent-filter>
+140            <intent-filter>
+140-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\1350c10e3659b74ada17d722d3d3475e\transformed\profileinstaller-1.4.0\AndroidManifest.xml:46:13-48:29
+141                <action android:name="androidx.profileinstaller.action.SAVE_PROFILE" />
+141-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\1350c10e3659b74ada17d722d3d3475e\transformed\profileinstaller-1.4.0\AndroidManifest.xml:47:17-88
+141-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\1350c10e3659b74ada17d722d3d3475e\transformed\profileinstaller-1.4.0\AndroidManifest.xml:47:25-85
+142            </intent-filter>
+143            <intent-filter>
+143-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\1350c10e3659b74ada17d722d3d3475e\transformed\profileinstaller-1.4.0\AndroidManifest.xml:49:13-51:29
+144                <action android:name="androidx.profileinstaller.action.BENCHMARK_OPERATION" />
+144-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\1350c10e3659b74ada17d722d3d3475e\transformed\profileinstaller-1.4.0\AndroidManifest.xml:50:17-95
+144-->[androidx.profileinstaller:profileinstaller:1.4.0] C:\Users\lenovo\.gradle\caches\9.4.1\transforms\1350c10e3659b74ada17d722d3d3475e\transformed\profileinstaller-1.4.0\AndroidManifest.xml:50:25-92
+145            </intent-filter>
+146        </receiver>
+147    </application>
+148
+149</manifest>

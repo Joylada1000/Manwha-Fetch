@@ -1,0 +1,22 @@
+[
+    {
+        "merged": "com.joylada.mahwafetch.app-debug-3:/mipmap-xxxhdpi_codexfetch.png.flat",
+        "source": "com.joylada.mahwafetch.app-main-5:/mipmap-xxxhdpi/codexfetch.png"
+    },
+    {
+        "merged": "com.joylada.mahwafetch.app-debug-3:/mipmap-xhdpi_codexfetch.png.flat",
+        "source": "com.joylada.mahwafetch.app-main-5:/mipmap-xhdpi/codexfetch.png"
+    },
+    {
+        "merged": "com.joylada.mahwafetch.app-debug-3:/mipmap-hdpi_codexfetch.png.flat",
+        "source": "com.joylada.mahwafetch.app-main-5:/mipmap-hdpi/codexfetch.png"
+    },
+    {
+        "merged": "com.joylada.mahwafetch.app-debug-3:/mipmap-xxhdpi_codexfetch.png.flat",
+        "source": "com.joylada.mahwafetch.app-main-5:/mipmap-xxhdpi/codexfetch.png"
+    },
+    {
+        "merged": "com.joylada.mahwafetch.app-debug-3:/mipmap-mdpi_codexfetch.png.flat",
+        "source": "com.joylada.mahwafetch.app-main-5:/mipmap-mdpi/codexfetch.png"
+    }
+]

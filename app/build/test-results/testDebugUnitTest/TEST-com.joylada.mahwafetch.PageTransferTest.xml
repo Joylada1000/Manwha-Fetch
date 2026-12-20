@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.joylada.mahwafetch.PageTransferTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-10-19T10:21:20.697Z" hostname="LAPTOP-3E0U3S2P" time="0.445">
+  <properties/>
+  <testcase name="sendsGodDoujinRefererForProtectedImageCdn" classname="com.joylada.mahwafetch.PageTransferTest" time="0.438"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

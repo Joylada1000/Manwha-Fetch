@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<incidents format="6" by="lint 9.2.1" type="conditional_incidents">
+
+    <incident
+        id="NotificationPermission"
+        severity="error"
+        message="When targeting Android 13 or higher, posting a permission requires holding the `POST_NOTIFICATIONS` permission">
+        <fix-data missing="android.permission.POST_NOTIFICATIONS"/>
+        <location
+            file="${:app*debug*MAIN*sourceProvider*0*javaDir*2}/com/joylada/mahwafetch/DownloadNotifications.kt"
+            line="26"
+            column="9"
+            startOffset="898"
+            endLine="27"
+            endColumn="79"
+            endOffset="1034"/>
+    </incident>
+
+    <incident
+        id="ObsoleteSdkInt"
+        severity="warning"
+        message="Unnecessary; `SDK_INT` is always >= 34">
+        <fix-replace
+            description="Delete @RequiresApi"
+            replacement=""
+            priority="0">
+            <range
+                file="${:app*debug*MAIN*sourceProvider*0*javaDir*2}/com/joylada/mahwafetch/BatchScheduling.kt"
+                startOffset="61889"
+                endOffset="61925"/>
+        </fix-replace>
+        <location
+            file="${:app*debug*MAIN*sourceProvider*0*javaDir*2}/com/joylada/mahwafetch/BatchScheduling.kt"
+            line="1212"
+            column="5"
+            startOffset="61889"
+            endLine="1212"
+            endColumn="41"
+            endOffset="61925"/>
+        <map>
+            <condition minGE="34-∞"/>
+        </map>
+    </incident>
+
+    <incident
+        id="ObsoleteSdkInt"
+        severity="warning"
+        message="Unnecessary; `SDK_INT` is always >= 34">
+        <fix-replace
+            description="Delete @RequiresApi"
+            replacement=""
+            priority="0">
+            <range
+                file="${:app*debug*MAIN*sourceProvider*0*javaDir*2}/com/joylada/mahwafetch/BatchScheduling.kt"
+                startOffset="62656"
+                endOffset="62692"/>
+        </fix-replace>
+        <location
+            file="${:app*debug*MAIN*sourceProvider*0*javaDir*2}/com/joylada/mahwafetch/BatchScheduling.kt"
+            line="1230"
+            column="5"
+            startOffset="62656"
+            endLine="1230"
+            endColumn="41"
+            endOffset="62692"/>
+        <map>
+            <condition minGE="34-∞"/>
+        </map>
+    </incident>
+
+    <incident
+        id="ObsoleteSdkInt"
+        severity="warning"
+        message="Unnecessary; `SDK_INT` is always >= 34">
+        <fix-replace
+            description="Delete @RequiresApi"
+            replacement=""
+            priority="0">
+            <range
+                file="${:app*debug*MAIN*sourceProvider*0*javaDir*2}/com/joylada/mahwafetch/UserInitiatedDownloadJobService.kt"
+                startOffset="5607"
+                endOffset="5623"/>
+        </fix-replace>
+        <location
+            file="${:app*debug*MAIN*sourceProvider*0*javaDir*2}/com/joylada/mahwafetch/UserInitiatedDownloadJobService.kt"
+            line="133"
+            column="5"
+            startOffset="5607"
+            endLine="133"
+            endColumn="21"
+            endOffset="5623"/>
+        <map>
+            <condition minGE="34-∞"/>
+        </map>
+    </incident>
+
+</incidents>
