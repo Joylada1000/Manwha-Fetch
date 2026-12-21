@@ -1,3 +1,0 @@
-com.joylada.mahwafetch
-mipmap codexfetch
-style Theme_MahwaFetch
