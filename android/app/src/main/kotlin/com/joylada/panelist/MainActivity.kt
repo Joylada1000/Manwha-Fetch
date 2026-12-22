@@ -1,0 +1,70 @@
+package com.joylada.panelist
+
+import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+
+class MainActivity : FlutterActivity() {
+    private var folderResult: MethodChannel.Result? = null
+    private var permissionResult: MethodChannel.Result? = null
+
+    override fun provideFlutterEngine(context: Context): FlutterEngine =
+        AppEngine.get(context).also { it.bridge.activity = this }.flutter
+
+    /** Downloads outlive the activity. */
+    override fun shouldDestroyEngineWithHost(): Boolean = false
+
+    override fun onDestroy() {
+        val bridge = AppEngine.get(this).bridge
+        if (bridge.activity === this) bridge.activity = null
+        super.onDestroy()
+    }
+
+    fun pickFolder(result: MethodChannel.Result) {
+        if (folderResult != null) return result.error("busy", "A folder picker is already open.", null)
+        folderResult = result
+        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), PICK_FOLDER)
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode != PICK_FOLDER) return super.onActivityResult(requestCode, resultCode, data)
+        val result = folderResult ?: return
+        folderResult = null
+        val uri = data?.data?.takeIf { resultCode == Activity.RESULT_OK } ?: return result.success(null)
+        try {
+            contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+            check(contentResolver.persistedUriPermissions.any {
+                it.uri == uri && it.isReadPermission && it.isWritePermission
+            }) { "Could not persist read and write access to that folder." }
+            result.success(mapOf("uri" to uri.toString(), "name" to SafFolders.displayName(this, uri)))
+        } catch (failure: Exception) {
+            result.error("folder-access", failure.message, null)
+        }
+    }
+
+    fun requestNotifications(result: MethodChannel.Result) {
+        if (DownloadNotifications.permitted(this)) return result.success(true)
+        if (permissionResult != null) return result.success(false)
+        permissionResult = result
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFICATIONS)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != NOTIFICATIONS) return
+        permissionResult?.success(DownloadNotifications.permitted(this))
+        permissionResult = null
+    }
+
+    private companion object {
+        const val PICK_FOLDER = 4001
+        const val NOTIFICATIONS = 4002
+    }
+}

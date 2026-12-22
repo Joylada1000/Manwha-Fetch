@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.joylada.mahwafetch.MangaParserTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-10-19T10:21:21.150Z" hostname="LAPTOP-3E0U3S2P" time="0.237">
-  <properties/>
-  <testcase name="parsesGodDoujinChapterListAndReaderPayloadInOrder" classname="com.joylada.mahwafetch.MangaParserTest" time="0.237"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>
