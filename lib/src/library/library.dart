@@ -11,6 +11,49 @@ import '../manga_dex_language.dart';
 /// A chapter file in the destination folder.
 typedef Download = ({String uri, String name});
 
+/// A real folder associated with a series.
+///
+/// Downloaded stories use the selected folder itself ([treeRoot]); local
+/// stories use one child folder under the chosen local-library root.
+class SeriesFolder {
+  SeriesFolder({
+    required this.treeUri,
+    this.id = '',
+    this.uri = '',
+    this.name = '',
+    this.treeRoot = true,
+  });
+
+  factory SeriesFolder.fromJson(Map<String, Object?> json) => SeriesFolder(
+    treeUri: json['treeUri'] as String,
+    id: json['id'] as String? ?? '',
+    uri: json['uri'] as String? ?? '',
+    name: json['name'] as String? ?? '',
+    treeRoot: json['treeRoot'] as bool? ?? true,
+  );
+
+  /// The document tree that grants access to this folder.
+  String treeUri;
+
+  /// Current provider document ID and URI. Empty until a legacy tree is resolved.
+  String id;
+  String uri;
+  String name;
+  final bool treeRoot;
+
+  bool get resolved => id.isNotEmpty && uri.isNotEmpty;
+
+  String get key => treeRoot ? treeUri : '$treeUri|$id';
+
+  Map<String, Object?> toJson() => {
+    'treeUri': treeUri,
+    'id': id,
+    'uri': uri,
+    'name': name,
+    'treeRoot': treeRoot,
+  };
+}
+
 const localSeriesPrefix = 'local://manga/';
 
 String localSeriesUrl(String folderId) => '$localSeriesPrefix${Uri.encodeComponent(folderId)}';
@@ -24,13 +67,15 @@ class Series {
     this.customCoverPath,
     this.description = '',
     this.chapters = const [],
+    List<SeriesFolder>? folders,
     Map<String, Download>? downloads,
     Map<String, int>? pages,
     Set<String>? read,
     this.lastChapterUrl,
     this.openedAt = 0,
     this.saved = false,
-  }) : downloads = downloads ?? {},
+  }) : folders = folders ?? [],
+       downloads = downloads ?? {},
        pages = pages ?? {},
        read = read ?? {};
 
@@ -46,6 +91,10 @@ class Series {
   String? customCoverPath;
   String description;
   List<MangaChapter> chapters;
+
+  /// Folders this story has files in. Legacy downloaded entries start as
+  /// unresolved tree roots and are resolved by the platform when needed.
+  final List<SeriesFolder> folders;
 
   /// By chapter URL.
   final Map<String, Download> downloads;
@@ -85,6 +134,7 @@ class Series {
     'coverUrl': ?coverUrl,
     'coverPath': ?customCoverPath,
     'description': description,
+    'folders': [for (final it in folders) it.toJson()],
     'chapters': [
       for (final it in chapters)
         {
@@ -114,6 +164,10 @@ class Series {
     coverUrl: json['coverUrl'] as String?,
     customCoverPath: json['coverPath'] as String?,
     description: json['description'] as String? ?? '',
+    folders: [
+      for (final it in (json['folders'] as List? ?? const []).cast<Map<String, Object?>>())
+        SeriesFolder.fromJson(it),
+    ],
     chapters: [
       for (final it in (json['chapters'] as List).cast<Map<String, Object?>>())
         MangaChapter(
@@ -153,6 +207,15 @@ class Library {
 
   /// Chapter files the user deleted, so old batch manifests do not bring them back.
   final _removed = <String>{};
+
+  /// Stories whose existing downloads have already been associated with their
+  /// batch folders. Prevents historical manifests re-adding an old folder tree
+  /// after a physical rename; new downloads still record their destination.
+  final _foldersSeeded = <String>{};
+
+  /// New local-folder ID -> old ID after a physical folder rename. Keeps
+  /// progress attached when the scan sees a different provider document ID.
+  final localFolderAliases = <String, String>{};
 
   String? destinationUri;
   String? destinationName;
@@ -198,6 +261,15 @@ class Library {
       final language = json['mangaDexLanguage'];
       mangaDexLanguage = (language is String ? MangaDexLanguage.tryParse(language) : null) ?? MangaDexLanguage.english;
       dismissed.addAll((json['dismissed'] as List? ?? const []).cast<String>());
+      _foldersSeeded.addAll((json['foldersSeeded'] as List? ?? const []).cast<String>());
+      final aliases = json['localFolderAliases'];
+      if (aliases is Map) {
+        for (final entry in aliases.entries) {
+          if (entry.key is String && entry.value is String) {
+            localFolderAliases[entry.key as String] = entry.value as String;
+          }
+        }
+      }
     } catch (_) {
       // Keep the unreadable file for inspection instead of overwriting it.
       _file.renameSync('${_file.path}.corrupt');
@@ -230,6 +302,8 @@ class Library {
   Map<String, Object?> _snapshot() => {
     'series': [for (final it in series.values) it.toJson()],
     'removed': _removed.toList(),
+    'localFolderAliases': localFolderAliases,
+    'foldersSeeded': _foldersSeeded.toList(),
     'destinationUri': ?destinationUri,
     'destinationName': ?destinationName,
     'localFolderUri': ?localFolderUri,
@@ -273,26 +347,55 @@ class Library {
       series.remove(it.url);
     }
     for (final fresh in scanned) {
-      final old = byUrl[fresh.url] ?? byTitle[fresh.title];
+      final folderId = fresh.folders.firstOrNull?.id;
+      final aliasId = folderId == null ? null : localFolderAliases[folderId];
+      final old = byUrl[fresh.url] ?? (aliasId == null ? null : byUrl[localSeriesUrl(aliasId)]) ?? byTitle[fresh.title];
+      if (folderId != null) localFolderAliases.remove(folderId);
       if (old != null) {
+        // Folder rename can change every chapter's provider ID. Match files
+        // by name so page position and finished state follow the chapter.
+        final oldByFile = <String, String>{};
+        final oldByTitle = <String, List<String>>{};
+        for (final chapter in old.chapters) {
+          final fileName = old.downloads[chapter.url]?.name;
+          if (fileName != null) oldByFile[fileName] = chapter.url;
+          (oldByTitle[chapter.title] ??= []).add(chapter.url);
+        }
+        String? oldChapterUrl(MangaChapter chapter) {
+          final fileName = fresh.downloads[chapter.url]?.name;
+          final byFile = fileName == null ? null : oldByFile[fileName];
+          if (byFile != null) return byFile;
+          final candidates = oldByTitle[chapter.title];
+          return candidates != null && candidates.length == 1 ? candidates.single : null;
+        }
+
         fresh
           ..title = old.customTitle ?? fresh.title
-          ..pages.addAll(old.pages)
-          ..read.addAll(old.read)
           ..openedAt = old.openedAt
           ..customCoverPath = old.customCoverPath
           ..customTitle = old.customTitle;
-        final last = old.lastChapterUrl;
-        if (last != null && fresh.downloads.containsKey(last)) fresh.lastChapterUrl = last;
+        for (final chapter in fresh.chapters) {
+          final previousUrl = oldChapterUrl(chapter);
+          if (previousUrl == null) continue;
+          final page = old.pages[previousUrl];
+          if (page != null) fresh.pages[chapter.url] = page;
+          if (old.read.contains(previousUrl)) fresh.read.add(chapter.url);
+          if (old.lastChapterUrl == previousUrl) fresh.lastChapterUrl = chapter.url;
+        }
       }
       series[fresh.url] = fresh;
     }
     await save();
   }
 
+  /// Historical manifests for [storyUrl] must not re-add a folder tree after
+  /// the story's real folder has been renamed.
+  void markFoldersSeeded(String storyUrl) => _foldersSeeded.add(storyUrl);
+
   /// Records every chapter a batch has published. Returns whether anything changed.
   bool absorb(Iterable<BatchManifest> manifests) {
     var changed = false;
+    final seedOnLegacy = <String>{};
     for (final manifest in manifests) {
       for (final record in manifest.chapters) {
         if (record.state != ChapterRunState.complete || !record.hasVerifiedPublication) continue;
@@ -308,10 +411,26 @@ class Library {
             MangaChapter(title: record.title, url: record.url, number: ChapterNumber.tryParse(record.number)),
           ];
         }
-        if (entry.downloads[record.url]?.uri == uri) continue;
+        final hasDownload = entry.downloads.containsKey(record.url);
+        final legacyFolder = hasDownload && !_foldersSeeded.contains(manifest.storyUrl);
+        final destination = manifest.destinationUri;
+        if (destination.isNotEmpty && (!hasDownload || legacyFolder) && !entry.folders.any((it) => it.treeUri == destination)) {
+          entry.folders.add(SeriesFolder(treeUri: destination));
+          changed = true;
+        }
+        if (hasDownload) {
+          if (legacyFolder) seedOnLegacy.add(manifest.storyUrl);
+          // A completed manifest is historical. Never replace a live download
+          // reference: it may have been relinked after a folder rename.
+          continue;
+        }
         entry.downloads[record.url] = (uri: uri, name: record.publishedName!);
+        _foldersSeeded.add(manifest.storyUrl);
         changed = true;
       }
+    }
+    for (final url in seedOnLegacy) {
+      if (_foldersSeeded.add(url)) changed = true;
     }
     if (changed) save();
     return changed;

@@ -10,14 +10,28 @@ import 'reader_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-void openSeries(BuildContext context, AppController controller, String url) =>
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SeriesScreen(controller, url)));
+void openSeries(
+  BuildContext context,
+  AppController controller,
+  String url, {
+  bool fromLibrary = false,
+}) => Navigator.of(context).push(
+  MaterialPageRoute<void>(
+    builder: (_) => SeriesScreen(controller, url, fromLibrary: fromLibrary),
+  ),
+);
 
 class SeriesScreen extends StatefulWidget {
-  const SeriesScreen(this.controller, this.url, {super.key});
+  const SeriesScreen(
+    this.controller,
+    this.url, {
+    super.key,
+    this.fromLibrary = false,
+  });
 
   final AppController controller;
   final String url;
+  final bool fromLibrary;
 
   @override
   State<SeriesScreen> createState() => _SeriesScreenState();
@@ -58,7 +72,10 @@ class _SeriesScreenState extends State<SeriesScreen> {
       final series = await _controller.load(widget.url);
       if (mounted) setState(() => _series = series);
     } catch (failure) {
-      if (mounted) setState(() => _error = failureMessage(failure) ?? 'Could not load chapters.');
+      if (mounted)
+        setState(
+          () => _error = failureMessage(failure) ?? 'Could not load chapters.',
+        );
     }
     if (mounted) setState(() => _loading = false);
   }
@@ -68,11 +85,18 @@ class _SeriesScreenState extends State<SeriesScreen> {
       for (final it in series.chapters)
         if (_selected.contains(it.url)) it,
     ];
-    final started = await _controller.download(series, chapters, destination: _destinationOverride);
+    final started = await _controller.download(
+      series,
+      chapters,
+      destination: _destinationOverride,
+    );
     if (!mounted) return;
     if (started) setState(_selected.clear);
     final problem = _controller.problem;
-    showProblem(context, problem ?? (started ? 'Added to downloads.' : 'Download not started.'));
+    showProblem(
+      context,
+      problem ?? (started ? 'Added to downloads.' : 'Download not started.'),
+    );
   }
 
   Future<void> _changeCover(Series series) async {
@@ -82,11 +106,31 @@ class _SeriesScreenState extends State<SeriesScreen> {
     if (problem != null) showProblem(context, problem);
   }
 
-  Future<void> _renameChapter(BuildContext context, Series series, MangaChapter chapter) async {
+  Future<void> _downloadCover(BuildContext context, Series series) async {
+    final saved = await _controller.downloadCover(series);
+    if (!context.mounted) return;
+    final problem = _controller.problem;
+    showProblem(
+      context,
+      saved != null
+          ? 'Cover saved to $saved.'
+          : (problem ?? 'Could not download the cover.'),
+    );
+  }
+
+  Future<void> _renameChapter(
+    BuildContext context,
+    Series series,
+    MangaChapter chapter,
+  ) async {
     final current = series.downloads[chapter.url]!.name;
     final name = await showDialog<String>(
       context: context,
-      builder: (_) => _RenameDialog(title: 'Rename chapter', label: 'File name', initialValue: current),
+      builder: (_) => _RenameDialog(
+        title: 'Rename chapter',
+        label: 'File name',
+        initialValue: current,
+      ),
     );
     if (name == null || name.trim().isEmpty) return;
     final changed = await _controller.renameChapter(series, chapter.url, name);
@@ -112,7 +156,11 @@ class _SeriesScreenState extends State<SeriesScreen> {
   Future<void> _renameStory(BuildContext context, Series series) async {
     final name = await showDialog<String>(
       context: context,
-      builder: (_) => _RenameDialog(title: 'Rename story', label: 'Title', initialValue: series.title),
+      builder: (_) => _RenameDialog(
+        title: 'Rename story',
+        label: 'Title',
+        initialValue: series.title,
+      ),
     );
     if (name == null || name.trim().isEmpty) return;
     final changed = await _controller.renameSeries(series, name);
@@ -128,10 +176,18 @@ class _SeriesScreenState extends State<SeriesScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete download?'),
-        content: Text('“${series.downloads[chapter.url]!.name}” will be deleted from your folder.'),
+        content: Text(
+          '“${series.downloads[chapter.url]!.name}” will be deleted from your folder.',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Keep')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Keep'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete'),
+          ),
         ],
       ),
     );
@@ -151,36 +207,48 @@ class _SeriesScreenState extends State<SeriesScreen> {
               : Notice(
                   icon: Icons.error_outline,
                   message: _error ?? 'Could not load chapters.',
-                  action: OutlinedButton(onPressed: _load, child: const Text('Try again')),
+                  action: OutlinedButton(
+                    onPressed: _load,
+                    child: const Text('Try again'),
+                  ),
                 ),
         );
       }
-      final chapters = _newestFirst ? series.chapters.reversed.toList() : series.chapters;
+      final chapters = _newestFirst
+          ? series.chapters.reversed.toList()
+          : series.chapters;
       final waiting = [
         for (final it in series.chapters)
-          if (!series.downloads.containsKey(it.url) && _controller.stateOf(series, it.url) == null) it.url,
+          if (!series.downloads.containsKey(it.url) &&
+              _controller.stateOf(series, it.url) == null)
+            it.url,
       ];
       return Scaffold(
         appBar: AppBar(
           title: Text(series.title),
           actions: [
-            IconButton(
-              tooltip: 'Rename story',
-              icon: const Icon(Icons.edit_outlined),
-              onPressed: () => _renameStory(context, series),
-            ),
+            if (widget.fromLibrary)
+              IconButton(
+                tooltip: 'Rename story',
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: () => _renameStory(context, series),
+              ),
           ],
         ),
         body: CustomScrollView(
           slivers: [
             SliverToBoxAdapter(child: _header(series)),
-            if (_loading) const SliverToBoxAdapter(child: LinearProgressIndicator()),
+            if (_loading)
+              const SliverToBoxAdapter(child: LinearProgressIndicator()),
             if (_error case final error?)
               SliverToBoxAdapter(
                 child: ListTile(
                   leading: const Icon(Icons.cloud_off),
                   title: Text(error),
-                  trailing: TextButton(onPressed: _load, child: const Text('Retry')),
+                  trailing: TextButton(
+                    onPressed: _load,
+                    child: const Text('Retry'),
+                  ),
                 ),
               ),
             SliverToBoxAdapter(
@@ -191,13 +259,19 @@ class _SeriesScreenState extends State<SeriesScreen> {
                     Expanded(
                       child: Text(
                         '${series.chapters.length} chapters',
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                     IconButton(
-                      tooltip: _newestFirst ? 'Show oldest first' : 'Show newest first',
+                      tooltip: _newestFirst
+                          ? 'Show oldest first'
+                          : 'Show newest first',
                       icon: const Icon(Icons.swap_vert),
-                      onPressed: () => setState(() => _newestFirst = !_newestFirst),
+                      onPressed: () =>
+                          setState(() => _newestFirst = !_newestFirst),
                     ),
                     if (!series.isLocal)
                       TextButton(
@@ -210,7 +284,11 @@ class _SeriesScreenState extends State<SeriesScreen> {
                                   _selected.addAll(waiting);
                                 }
                               }),
-                        child: Text(waiting.isNotEmpty && _selected.containsAll(waiting) ? 'Clear' : 'Select all'),
+                        child: Text(
+                          waiting.isNotEmpty && _selected.containsAll(waiting)
+                              ? 'Clear'
+                              : 'Select all',
+                        ),
                       ),
                   ],
                 ),
@@ -218,11 +296,14 @@ class _SeriesScreenState extends State<SeriesScreen> {
             ),
             SliverList.builder(
               itemCount: chapters.length,
-              itemBuilder: (context, index) => _chapterRow(series, chapters[index]),
+              itemBuilder: (context, index) =>
+                  _chapterRow(series, chapters[index]),
             ),
           ],
         ),
-        bottomNavigationBar: series.isLocal || _selected.isEmpty ? null : _downloadBar(series),
+        bottomNavigationBar: series.isLocal || _selected.isEmpty
+            ? null
+            : _downloadBar(series),
       );
     },
   );
@@ -230,7 +311,10 @@ class _SeriesScreenState extends State<SeriesScreen> {
   Widget _header(Series series) {
     final next = series.downloads.containsKey(series.lastChapterUrl)
         ? series.lastChapterUrl
-        : series.chapters.where((it) => series.downloads.containsKey(it.url)).firstOrNull?.url;
+        : series.chapters
+              .where((it) => series.downloads.containsKey(it.url))
+              .firstOrNull
+              ?.url;
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -251,7 +335,13 @@ class _SeriesScreenState extends State<SeriesScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 6,
                   children: [
-                    Text(series.title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                    Text(
+                      series.title,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                     Text(
                       series.isLocal
                           ? 'Local${_controller.library.localFolderName == null ? '' : ' • ${_controller.library.localFolderName}'}'
@@ -270,16 +360,29 @@ class _SeriesScreenState extends State<SeriesScreen> {
               ),
             ],
           ),
-          OutlinedButton.icon(
-            onPressed: _controller.busy ? null : () => _changeCover(series),
-            icon: const Icon(Icons.add_photo_alternate_outlined),
-            label: Text(series.hasCustomCover ? 'Change cover' : 'Add cover'),
-          ),
+          if (widget.fromLibrary)
+            OutlinedButton.icon(
+              onPressed: _controller.busy ? null : () => _changeCover(series),
+              icon: const Icon(Icons.add_photo_alternate_outlined),
+              label: Text(series.hasCustomCover ? 'Change cover' : 'Add cover'),
+            )
+          else
+            OutlinedButton.icon(
+              onPressed: _controller.busy || series.coverUrl == null
+                  ? null
+                  : () => _downloadCover(context, series),
+              icon: const Icon(Icons.download_outlined),
+              label: const Text('Download story cover'),
+            ),
           if (next != null)
             FilledButton.icon(
               onPressed: () => openReader(context, _controller, series, next),
               icon: const Icon(Icons.play_arrow),
-              label: Text(next == series.lastChapterUrl ? 'Continue reading' : 'Start reading'),
+              label: Text(
+                next == series.lastChapterUrl
+                    ? 'Continue reading'
+                    : 'Start reading',
+              ),
             ),
         ],
       ),
@@ -302,20 +405,30 @@ class _SeriesScreenState extends State<SeriesScreen> {
           chapter.title.trim().isEmpty ? 'Chapter' : chapter.title,
           style: TextStyle(color: read ? faint : null),
         ),
-        trailing: Icon(read ? Icons.check_circle_outline : Icons.chevron_right, color: read ? faint : accent),
+        trailing: Icon(
+          read ? Icons.check_circle_outline : Icons.chevron_right,
+          color: read ? faint : accent,
+        ),
         onTap: () => openReader(context, _controller, series, chapter.url),
       );
     }
     final selectable = !downloaded && state == null;
-    void toggle() => setState(() => _selected.remove(chapter.url) || _selected.add(chapter.url));
+    void toggle() => setState(
+      () => _selected.remove(chapter.url) || _selected.add(chapter.url),
+    );
     return ListTile(
       selected: _selected.contains(chapter.url),
       title: Text(
         chapter.title.trim().isEmpty ? 'Chapter' : chapter.title,
         style: TextStyle(color: read ? faint : null),
       ),
-      subtitle: Text(details, style: const TextStyle(color: faint, fontSize: 12)),
-      onTap: downloaded ? () => openReader(context, _controller, series, chapter.url) : (selectable ? toggle : null),
+      subtitle: Text(
+        details,
+        style: const TextStyle(color: faint, fontSize: 12),
+      ),
+      onTap: downloaded
+          ? () => openReader(context, _controller, series, chapter.url)
+          : (selectable ? toggle : null),
       onLongPress: downloaded ? () => _confirmRemove(series, chapter) : null,
       trailing: downloaded
           ? Row(
@@ -323,7 +436,10 @@ class _SeriesScreenState extends State<SeriesScreen> {
               children: [
                 IconButton(
                   tooltip: 'Rename chapter file',
-                  icon: const Icon(Icons.drive_file_rename_outline, color: accent),
+                  icon: const Icon(
+                    Icons.drive_file_rename_outline,
+                    color: accent,
+                  ),
                   onPressed: () => _renameChapter(context, series, chapter),
                 ),
                 IconButton(
@@ -335,13 +451,17 @@ class _SeriesScreenState extends State<SeriesScreen> {
             )
           : state != null && state != ChapterRunState.complete
           ? Text(state.name, style: const TextStyle(color: faint, fontSize: 12))
-          : Checkbox(value: _selected.contains(chapter.url), onChanged: (_) => toggle()),
+          : Checkbox(
+              value: _selected.contains(chapter.url),
+              onChanged: (_) => toggle(),
+            ),
     );
   }
 
   String get _destinationName {
     final override = _destinationOverride;
-    if (override != null) return 'This batch to ${override.name.isEmpty ? 'selected folder' : override.name}';
+    if (override != null)
+      return 'This batch to ${override.name.isEmpty ? 'selected folder' : override.name}';
     return _controller.library.destinationName ?? 'Choose download folder';
   }
 
@@ -366,7 +486,10 @@ class _SeriesScreenState extends State<SeriesScreen> {
                     style: const TextStyle(color: faint, fontSize: 12),
                   ),
                 ),
-                TextButton(onPressed: _controller.busy ? null : _chooseDestination, child: const Text('Change')),
+                TextButton(
+                  onPressed: _controller.busy ? null : _chooseDestination,
+                  child: const Text('Change'),
+                ),
               ],
             ),
             Row(
@@ -375,16 +498,22 @@ class _SeriesScreenState extends State<SeriesScreen> {
                 SegmentedButton<ChapterOutputFormat>(
                   showSelectedIcon: false,
                   segments: [
-                    for (final it in ChapterOutputFormat.values) ButtonSegment(value: it, label: Text(it.label)),
+                    for (final it in ChapterOutputFormat.values)
+                      ButtonSegment(value: it, label: Text(it.label)),
                   ],
                   selected: {_controller.format},
-                  onSelectionChanged: (value) =>
-                      _controller.settingsChanged((library) => library.format = value.single),
+                  onSelectionChanged: (value) => _controller.settingsChanged(
+                    (library) => library.format = value.single,
+                  ),
                 ),
                 Expanded(
                   child: FilledButton(
-                    onPressed: _controller.busy ? null : () => _download(series),
-                    child: Text('${_controller.activeCount > 0 ? 'Queue' : 'Download'} ${_selected.length}'),
+                    onPressed: _controller.busy
+                        ? null
+                        : () => _download(series),
+                    child: Text(
+                      '${_controller.activeCount > 0 ? 'Queue' : 'Download'} ${_selected.length}',
+                    ),
                   ),
                 ),
               ],
@@ -399,7 +528,11 @@ class _SeriesScreenState extends State<SeriesScreen> {
 /// Owns its text controller for the dialog route's full lifetime, including
 /// its closing transition, so the field is never rebuilt after disposal.
 class _RenameDialog extends StatefulWidget {
-  const _RenameDialog({required this.title, required this.label, required this.initialValue});
+  const _RenameDialog({
+    required this.title,
+    required this.label,
+    required this.initialValue,
+  });
 
   final String title;
   final String label;
@@ -429,8 +562,14 @@ class _RenameDialogState extends State<_RenameDialog> {
       onSubmitted: (value) => Navigator.pop(context, value),
     ),
     actions: [
-      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-      FilledButton(onPressed: () => Navigator.pop(context, _field.text), child: const Text('Rename')),
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        onPressed: () => Navigator.pop(context, _field.text),
+        child: const Text('Rename'),
+      ),
     ],
   );
 }

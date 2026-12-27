@@ -1,7 +1,9 @@
 package com.joylada.panelist
 
 import android.app.ActivityManager
+import android.content.ContentValues
 import android.content.Context
+import android.os.Environment
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -9,13 +11,16 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.pdf.PdfDocument
 import android.graphics.pdf.PdfRenderer
+import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
+import android.provider.MediaStore
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.io.OutputStream
@@ -83,6 +88,13 @@ class PlatformBridge(
             "info" -> {
                 val activityManager = context.getSystemService(ActivityManager::class.java)
                 val memoryInfo = ActivityManager.MemoryInfo().also { activityManager?.getMemoryInfo(it) }
+                val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
+                @Suppress("DEPRECATION")
+                val buildNumber = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    packageInfo.longVersionCode
+                } else {
+                    packageInfo.versionCode.toLong()
+                }
                 mapOf(
                     "sdkInt" to Build.VERSION.SDK_INT,
                     "batchRoot" to java.io.File(context.noBackupFilesDir, "batches").absolutePath,
@@ -92,9 +104,11 @@ class PlatformBridge(
                     "totalMem" to memoryInfo.totalMem,
                     "isLowRamDevice" to (activityManager?.isLowRamDevice ?: false),
                     "memoryClass" to (activityManager?.memoryClass ?: 0),
+                    "appVersion" to "${packageInfo.versionName} ($buildNumber)",
                 )
             }
             "hasFolderAccess" -> SafFolders.hasAccess(context, text("uri"))
+            "saveCover" -> saveCover(text("path"), text("name"))
             "notify" -> DownloadNotifications.update(context, number("slot"), text("batchId"), text("text"))
             "copyDocument" -> {
                 resolver.openInputStream(Uri.parse(text("uri")))?.use { input ->
@@ -115,13 +129,45 @@ class PlatformBridge(
 
             "list" -> SafFolders.list(context, Uri.parse(text("tree")))
             "listChildren" -> SafFolders.listChildren(context, Uri.parse(text("tree")), text("documentId"))
+            "folderRoot" -> SafFolders.rootDocumentInfo(context, Uri.parse(text("tree")))
             "create" -> {
                 val tree = Uri.parse(text("tree"))
                 DocumentsContract.createDocument(resolver, SafFolders.rootDocument(tree), text("mime"), text("name"))
                     ?.let { SafFolders.get(context, it) }
             }
+            "createChild" -> {
+                val tree = Uri.parse(text("tree"))
+                val parent = DocumentsContract.buildDocumentUriUsingTree(tree, text("parentId"))
+                DocumentsContract.createDocument(resolver, parent, text("mime"), text("name"))
+                    ?.let { SafFolders.get(context, it) }
+            }
             "rename" -> DocumentsContract.renameDocument(resolver, Uri.parse(text("uri")), text("name"))
                 ?.let { SafFolders.get(context, it) }
+            "renameRoot" -> {
+                val tree = Uri.parse(text("tree"))
+                val oldRoot = SafFolders.rootDocument(tree)
+                val renamed = DocumentsContract.renameDocument(resolver, oldRoot, text("name")) ?: return null
+                val id = DocumentsContract.getDocumentId(renamed)
+                val authority = tree.authority ?: return null
+                val newTree = DocumentsContract.buildTreeDocumentUri(authority, id)
+                resolver.takePersistableUriPermission(
+                    newTree,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+                val document = DocumentsContract.buildDocumentUriUsingTree(newTree, id)
+                SafFolders.get(context, document)?.plus("treeUri" to newTree.toString())
+            }
+            "writeDocument" -> {
+                val descriptor = resolver.openFileDescriptor(Uri.parse(text("uri")), "wt")
+                    ?: error("The document could not be opened for writing.")
+                descriptor.use { file ->
+                    val output = FileOutputStream(file.fileDescriptor)
+                    FileInputStream(File(text("path"))).use { input -> input.copyTo(output) }
+                    output.flush()
+                    output.fd.sync()
+                }
+                null
+            }
             "delete" -> DocumentsContract.deleteDocument(resolver, Uri.parse(text("uri")))
             "openWrite" -> resolver.openOutputStream(Uri.parse(text("uri")), "w")?.let(::keep)
             "openRead" -> resolver.openInputStream(Uri.parse(text("uri")))?.let(::keep)
@@ -186,6 +232,67 @@ class PlatformBridge(
             }
             else -> Unimplemented
         }
+    }
+
+    private fun saveCover(sourcePath: String, requestedName: String): String {
+        val extension = requestedName.substringAfterLast('.', "").lowercase()
+        val mime = when (extension) {
+            "png" -> "image/png"
+            "webp" -> "image/webp"
+            "gif" -> "image/gif"
+            "bmp" -> "image/bmp"
+            else -> "image/jpeg"
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val resolver = context.contentResolver
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, requestedName)
+                put(MediaStore.MediaColumns.MIME_TYPE, mime)
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            val item = resolver.insert(collection, values) ?: error("Could not create the cover file in Downloads.")
+            try {
+                resolver.openOutputStream(item)?.use { output ->
+                    FileInputStream(File(sourcePath)).use { input -> input.copyTo(output) }
+                    output.flush()
+                } ?: error("Could not write the cover file to Downloads.")
+                val finished = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+                resolver.update(item, finished, null, null)
+                val actual = resolver.query(
+                    item,
+                    arrayOf(MediaStore.MediaColumns.DISPLAY_NAME),
+                    null,
+                    null,
+                    null,
+                )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null } ?: requestedName
+                return "${Environment.DIRECTORY_DOWNLOADS}/$actual"
+            } catch (failure: Throwable) {
+                runCatching { resolver.delete(item, null, null) }
+                throw failure
+            }
+        }
+        val directory = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+            ?: error("Downloads storage is unavailable.")
+        directory.mkdirs()
+        val base = requestedName.substringBeforeLast('.', requestedName)
+        val suffixExtension = requestedName.substringAfterLast('.', "")
+        var target = File(directory, requestedName)
+        var suffix = 2
+        while (target.exists()) {
+            val next = if (suffixExtension.isEmpty()) "$base ($suffix)" else "$base ($suffix).$suffixExtension"
+            target = File(directory, next)
+            suffix++
+        }
+        FileInputStream(File(sourcePath)).use { input ->
+            FileOutputStream(target).use { output ->
+                input.copyTo(output)
+                output.flush()
+                output.fd.sync()
+            }
+        }
+        return target.absolutePath
     }
 
     private fun addPage(pdf: Pdf, bitmap: Bitmap): Any? {

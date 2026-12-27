@@ -146,6 +146,13 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ),
             ]),
+            _section('About', [
+              ListTile(
+                leading: const Icon(Icons.info_outline),
+                title: const Text('App version'),
+                subtitle: Text(controller.appVersion),
+              ),
+            ]),
           ],
         );
       },

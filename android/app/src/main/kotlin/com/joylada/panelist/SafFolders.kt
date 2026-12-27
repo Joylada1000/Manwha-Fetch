@@ -11,6 +11,8 @@ object SafFolders {
     fun rootDocument(tree: Uri): Uri =
         DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
 
+    fun rootDocumentInfo(context: Context, tree: Uri): Map<String, Any?>? = get(context, rootDocument(tree))
+
     fun list(context: Context, tree: Uri): List<Map<String, Any?>> =
         listChildren(context, tree, DocumentsContract.getTreeDocumentId(tree))
 

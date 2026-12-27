@@ -1,7 +1,7 @@
 # Panelist (Flutter)
 
-Find a series (MangaDex search, or a link from any supported source), download chapters as
-CBZ or PDF into a folder you choose, and read them in the app.
+Find a series (Discover across MangaDex, Go-Manga and Up-Manga, or a link from any supported
+source), download chapters as CBZ or PDF into a folder you choose, and read them in the app.
 
 Android only (`com.joylada.panelist`). The app is Dart and Flutter; the small Kotlin layer in
 `android/` exists only because Android's folder access, job scheduling, notifications and image
@@ -25,10 +25,13 @@ Turns are granted in the order jobs start, which after a restart may not be the 
 ## Chapter management
 
 - **Rename story:** open a story's details page and tap the edit icon in the app
-  bar. The new title is saved with the library and survives source refreshes and
-  local rescans; story URLs, downloaded chapters, reading progress, bookmarks and
-  other data stay attached. Empty names are rejected; two stories may share a
-  display name without merging their data.
+  bar. When the story has one dedicated folder, the folder itself is renamed and
+  downloaded chapter links (and local-library progress) are relinked. The folder
+  is left unchanged if the name collides, the folder is shared with another
+  story, it is split across several destination folders, or a download for that
+  story is active. Saved stories with no folder on disk only change their title.
+  Empty names are rejected; two stories may share a display name without merging
+  their data.
 - **Rename chapter:** open a downloaded series and use the rename icon next to a
   chapter. The chosen file name is applied through Storage Access Framework and
   persisted; the chapter's reading progress, bookmarks and identity are kept.
@@ -88,8 +91,11 @@ back. Three quick taps while the bars are visible still dismiss them immediately
 ## Library covers
 
 Open a series from the Library and tap **Add cover** to choose an image from the device.
-The cover is copied into private app storage and used instead of the source cover; local
-folder rescans and source refreshes keep the chosen cover. Tap **Change cover** to replace it.
+For a story with one dedicated folder, the image is converted to a real JPEG and replaces
+that folder's `cover.jpg`; stale `cover.png`/`cover.webp` aliases are removed so other apps
+see the new cover. The old cover is restored if the replacement fails. Stories without a
+folder (or whose folder is shared) keep an app-only private cover. Tap **Change cover** to
+replace it. Local folder rescans and source refreshes keep the chosen cover.
 
 ## Compression
 
@@ -121,6 +127,12 @@ jobs start it without a view.
 
 ## Version notes
 
+- **0.2.12:** Discover now has a sliding source selector for MangaDex, Go-Manga and
+  Up-Manga. MangaDex keeps its API search and language filter; Go-Manga and Up-Manga
+  search and browse their public HTML catalogs with the same pagination, retry and
+  dedupe flow. Pasted links still open supported stories. Series opened from Discover
+  hide Rename story and Change cover, and offer Download story cover to save the source
+  cover image to device Downloads; Library keeps both story actions.
 - **0.2.10:** MangaDex chapter language setting (Settings > MangaDex, default
   English; used for new searches and series), Discover search pagination with
   Load more, retry and dedupe, and bounded chapter-feed retries with explicit

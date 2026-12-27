@@ -60,6 +60,9 @@ class LocalLibrary {
           title: title,
           coverUrl: coverUrl,
           chapters: chapters,
+          folders: [
+            SeriesFolder(treeUri: treeUri, id: folder.id, uri: folder.uri, name: folder.name, treeRoot: false),
+          ],
           downloads: {for (var i = 0; i < files.length; i++) chapters[i].url: (uri: files[i].uri, name: files[i].name)},
           saved: true,
         ),

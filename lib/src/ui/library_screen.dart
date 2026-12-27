@@ -21,10 +21,15 @@ class LibraryScreen extends StatelessWidget {
       final localName = controller.library.localFolderName;
       return Scaffold(
         appBar: AppBar(
-          title: const Text('Panelist', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 26)),
+          title: const Text(
+            'Panelist',
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 26),
+          ),
           actions: [
             IconButton(
-              tooltip: localName == null ? 'Choose local folder' : 'Local folder: $localName',
+              tooltip: localName == null
+                  ? 'Choose local folder'
+                  : 'Local folder: $localName',
               icon: const Icon(Icons.folder_open_outlined),
               onPressed: () => _chooseLocalFolder(context, controller),
             ),
@@ -44,7 +49,10 @@ class LibraryScreen extends StatelessWidget {
                       icon: const Icon(Icons.folder_open_outlined),
                       label: const Text('Choose local folder'),
                     ),
-                    OutlinedButton(onPressed: onDiscover, child: const Text('Discover series')),
+                    OutlinedButton(
+                      onPressed: onDiscover,
+                      child: const Text('Discover series'),
+                    ),
                   ],
                 ),
               )
@@ -55,11 +63,16 @@ class LibraryScreen extends StatelessWidget {
 
   Widget _shelf(List<Series> shelf) {
     final current = shelf
-        .where((it) => it.lastChapterUrl != null && it.downloads.containsKey(it.lastChapterUrl))
+        .where(
+          (it) =>
+              it.lastChapterUrl != null &&
+              it.downloads.containsKey(it.lastChapterUrl),
+        )
         .firstOrNull;
     return CustomScrollView(
       slivers: [
-        if (current != null) SliverToBoxAdapter(child: _Continue(controller, current)),
+        if (current != null)
+          SliverToBoxAdapter(child: _Continue(controller, current)),
         SliverPadding(
           padding: const EdgeInsets.all(16),
           sliver: SliverGrid.builder(
@@ -74,7 +87,12 @@ class LibraryScreen extends StatelessWidget {
                 subtitle: series.isLocal
                     ? 'Local • ${series.chapters.length} chapters'
                     : (count == 0 ? 'Saved' : '$count downloaded'),
-                onTap: () => openSeries(context, controller, series.url),
+                onTap: () => openSeries(
+                  context,
+                  controller,
+                  series.url,
+                  fromLibrary: true,
+                ),
               );
             },
           ),
@@ -84,7 +102,10 @@ class LibraryScreen extends StatelessWidget {
   }
 }
 
-Future<void> _chooseLocalFolder(BuildContext context, AppController controller) async {
+Future<void> _chooseLocalFolder(
+  BuildContext context,
+  AppController controller,
+) async {
   final ok = await controller.chooseLocalFolder();
   if (!context.mounted) return;
   final problem = controller.problem;
@@ -118,13 +139,24 @@ class _Continue extends StatelessWidget {
                 SizedBox(
                   width: 56,
                   height: 82,
-                  child: Cover(url: series.displayCoverUrl, title: series.title, radius: 8),
+                  child: Cover(
+                    url: series.displayCoverUrl,
+                    title: series.title,
+                    radius: 8,
+                  ),
                 ),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('CONTINUE READING', style: TextStyle(color: accent, fontSize: 11, letterSpacing: 1.2)),
+                      const Text(
+                        'CONTINUE READING',
+                        style: TextStyle(
+                          color: accent,
+                          fontSize: 11,
+                          letterSpacing: 1.2,
+                        ),
+                      ),
                       Text(
                         series.title,
                         maxLines: 1,

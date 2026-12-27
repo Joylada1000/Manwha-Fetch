@@ -46,7 +46,10 @@ Future<void> main() async {
         batchRoot: root,
         folderAccess: hasFolderAccess,
         openTree: AndroidSafDocumentTree.new,
-        packager: const ChapterPackager(AndroidPackagerBackend(), webpEncoder: AndroidWebPImageEncoder()),
+        packager: const ChapterPackager(
+          AndroidPackagerBackend(),
+          webpEncoder: AndroidWebPImageEncoder(),
+        ),
         compressionMode: () => library.compressionMode,
         transfer: transfer,
         folderLock: folderLock,
@@ -55,13 +58,20 @@ Future<void> main() async {
     ),
   );
   final localLibrary = LocalLibrary(
-    list: (treeUri, folderId) async =>
-        folderId == null ? await AndroidSafDocumentTree(treeUri).list() : await listChildren(treeUri, folderId),
+    list: (treeUri, folderId) async => folderId == null
+        ? await AndroidSafDocumentTree(treeUri).list()
+        : await listChildren(treeUri, folderId),
     copyDocument: copyDocument,
-    coverCache: Directory(p.join(Directory(info.cacheRoot).parent.path, 'local_covers')),
+    coverCache: Directory(
+      p.join(Directory(info.cacheRoot).parent.path, 'local_covers'),
+    ),
   );
   await serveScheduler(
-    SchedulerAdapters(queue, gate, (slot, batchId) => reportProgress(slot, batchId, 'Waiting in queue')),
+    SchedulerAdapters(
+      queue,
+      gate,
+      (slot, batchId) => reportProgress(slot, batchId, 'Waiting in queue'),
+    ),
   );
   runApp(
     PanelistApp(
@@ -69,15 +79,24 @@ Future<void> main() async {
         queue: queue,
         gate: gate,
         folderLock: folderLock,
+        folderAccess: const AndroidLibraryFolderAccess(),
+        appVersion: info.appVersion,
 
         library: library,
         catalog: Catalog(),
-        pages: ChapterPages(Directory(info.cacheRoot), copyDocument: copyDocument, renderPdf: renderPdf),
+        pages: ChapterPages(
+          Directory(info.cacheRoot),
+          copyDocument: copyDocument,
+          renderPdf: renderPdf,
+        ),
         localLibrary: localLibrary,
         hasFolderAccess: hasFolderAccess,
         pickFolder: pickFolder,
         pickImage: pickImage,
-        coverDirectory: Directory(p.join(Directory(info.libraryPath).parent.path, 'covers')),
+        coverDirectory: Directory(
+          p.join(Directory(info.libraryPath).parent.path, 'covers'),
+        ),
+        saveCoverToDownloads: saveCoverToDownloads,
         imageBounds: (file) => const AndroidPackagerBackend().bounds(file),
         requestNotifications: requestNotificationPermission,
         renameDocument: renameDocument,

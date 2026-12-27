@@ -2,9 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../app_controller.dart';
 import '../failures.dart';
-import '../library/catalog.dart';
-import '../manga_dex_catalog.dart';
 import '../manga_dex_language.dart';
+import '../manga_site_catalog.dart';
 import 'series_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -21,10 +20,11 @@ class DiscoverScreen extends StatefulWidget {
 class _DiscoverScreenState extends State<DiscoverScreen> {
   final _query = TextEditingController();
   final _scroll = ScrollController();
-  List<MangaDexSummary>? _results;
+  List<DiscoverHit>? _results;
   String? _error;
   String? _loadMoreError;
   String _searched = '';
+  var _source = DiscoverSource.mangaDex;
   var _language = MangaDexLanguage.english;
   var _nextOffset = 0;
   var _hasMore = false;
@@ -44,7 +44,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     super.dispose();
   }
 
-  /// A link opens that series; anything else searches MangaDex.
+  /// A link opens that series; anything else searches the selected source.
   void _submit(String value) {
     final input = value.trim();
     if (input.startsWith(RegExp('https?://'))) {
@@ -54,22 +54,33 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     }
   }
 
+  void _selectSource(DiscoverSource source) {
+    if (source == _source) {
+      return;
+    }
+    setState(() => _source = source);
+    final input = _query.text.trim();
+    _search(input.startsWith(RegExp('https?://')) ? _searched : input);
+  }
+
   Future<void> _search(String query) async {
     final request = ++_request;
+    final source = _source;
+    final searched = query.trim();
     final language = widget.controller.library.mangaDexLanguage;
     if (_scroll.hasClients) _scroll.jumpTo(0);
     setState(() {
       _results = null;
       _error = null;
       _loadMoreError = null;
-      _searched = query;
+      _searched = searched;
       _language = language;
       _nextOffset = 0;
       _hasMore = false;
       _loadingMore = false;
     });
     try {
-      final page = await widget.controller.catalog.search(query, language: language);
+      final page = await widget.controller.catalog.discover(source, searched, language: language);
       if (!mounted || request != _request) return;
       setState(() {
         _results = page.results;
@@ -77,14 +88,19 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         _hasMore = page.hasMore;
       });
     } catch (failure) {
-      if (mounted && request == _request) setState(() => _error = failureMessage(failure) ?? 'Search failed.');
+      if (mounted && request == _request) {
+        setState(() => _error = failureMessage(failure) ?? 'Search failed.');
+      }
     }
   }
 
   Future<void> _loadMore() async {
     final current = _results;
-    if (current == null || _loadingMore || !_hasMore) return;
+    if (current == null || _loadingMore || !_hasMore) {
+      return;
+    }
     final request = _request;
+    final source = _source;
     final query = _searched;
     final language = _language;
     final offset = _nextOffset;
@@ -93,11 +109,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       _loadMoreError = null;
     });
     try {
-      final page = await widget.controller.catalog.search(query, language: language, offset: offset);
+      final page = await widget.controller.catalog.discover(source, query, language: language, offset: offset);
       if (!mounted || request != _request) return;
       setState(() {
-        final seen = {for (final item in current) item.id};
-        _results = [...current, ...page.results.where((item) => seen.add(item.id))];
+        final seen = {for (final item in current) item.url};
+        _results = [...current, ...page.results.where((item) => seen.add(item.url))];
         _nextOffset = page.nextOffset;
         _hasMore = page.hasMore;
         _loadingMore = false;
@@ -109,6 +125,15 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         _loadingMore = false;
       });
     }
+  }
+
+  String get _heading {
+    if (_searched.isNotEmpty) return 'Results for “$_searched”';
+    return switch (_source) {
+      DiscoverSource.mangaDex => 'Popular on MangaDex',
+      DiscoverSource.goManga => 'Browse Go-Manga',
+      DiscoverSource.upManga => 'Browse Up-Manga',
+    };
   }
 
   @override
@@ -127,7 +152,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
             autocorrect: false,
             onSubmitted: _submit,
             decoration: InputDecoration(
-              hintText: 'Search MangaDex or paste a link',
+              hintText: 'Search ${_source.label} or paste a link',
               prefixIcon: const Icon(Icons.search),
               suffixIcon: IconButton(
                 icon: const Icon(Icons.arrow_forward),
@@ -137,19 +162,13 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
             ),
           ),
         ),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(20, 8, 20, 0),
-          child: Text(
-            'Links work for Up-Manga, Go-Manga, God-Doujin, WhyToon and MangaDex.',
-            style: TextStyle(color: faint, fontSize: 12),
-          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: DiscoverSourceSlider(selected: _source, onChanged: _selectSource),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-          child: Text(
-            _searched.isEmpty ? 'Popular on MangaDex' : 'Results for “$_searched”',
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-          ),
+          child: Text(_heading, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
         ),
         Expanded(child: _body()),
       ],
@@ -165,9 +184,16 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       );
     }
     final results = _results;
-    if (results == null) return const Center(child: CircularProgressIndicator());
+    if (results == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
     if (results.isEmpty && !_hasMore && !_loadingMore && _loadMoreError == null) {
-      return Notice(icon: Icons.search_off, message: 'Nothing found with ${_language.label} chapters.');
+      return Notice(
+        icon: Icons.search_off,
+        message: _source == DiscoverSource.mangaDex
+            ? 'Nothing found with ${_language.label} chapters.'
+            : 'Nothing found on ${_source.label}.',
+      );
     }
     return CustomScrollView(
       controller: _scroll,
@@ -182,7 +208,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               return SeriesTile(
                 title: hit.title,
                 coverUrl: hit.coverUrl,
-                onTap: () => openSeries(context, widget.controller, Catalog.mangaDexUrl(hit.id)),
+                onTap: () => openSeries(context, widget.controller, hit.url),
               );
             },
           ),
@@ -204,18 +230,20 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         child: Column(
           children: [
-            Text(error, textAlign: TextAlign.center, style: const TextStyle(color: faint)),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: _loadMore,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Try again'),
+            Text(
+              error,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: faint),
             ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(onPressed: _loadMore, icon: const Icon(Icons.refresh), label: const Text('Try again')),
           ],
         ),
       );
     }
-    if (!_hasMore) return const SizedBox(height: 24);
+    if (!_hasMore) {
+      return const SizedBox(height: 24);
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       child: Center(
@@ -223,6 +251,80 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
           onPressed: _loadMore,
           icon: const Icon(Icons.expand_more),
           label: const Text('Load more'),
+        ),
+      ),
+    );
+  }
+}
+
+/// Three-way sliding source selector shown below the search bar.
+class DiscoverSourceSlider extends StatelessWidget {
+  const DiscoverSourceSlider({super.key, required this.selected, required this.onChanged});
+
+  final DiscoverSource selected;
+  final ValueChanged<DiscoverSource> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final sources = DiscoverSource.values;
+    final index = sources.indexOf(selected);
+    return Semantics(
+      container: true,
+      label: 'Discovery source',
+      child: Container(
+        height: 44,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: paper,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: line),
+        ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final segment = constraints.maxWidth / sources.length;
+            return Stack(
+              children: [
+                AnimatedPositioned(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  left: segment * index + 3,
+                  top: 3,
+                  bottom: 3,
+                  width: segment - 6,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(19)),
+                  ),
+                ),
+                Row(
+                  children: [
+                    for (final source in sources)
+                      Expanded(
+                        child: Semantics(
+                          button: true,
+                          selected: source == selected,
+                          child: InkWell(
+                            key: ValueKey('discover-source-${source.name}'),
+                            borderRadius: BorderRadius.circular(22),
+                            onTap: () => onChanged(source),
+                            child: Center(
+                              child: AnimatedDefaultTextStyle(
+                                duration: const Duration(milliseconds: 180),
+                                style: TextStyle(
+                                  color: source == selected ? ink : faint,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                ),
+                                child: Text(source.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            );
+          },
         ),
       ),
     );

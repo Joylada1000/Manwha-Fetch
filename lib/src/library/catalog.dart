@@ -6,23 +6,38 @@ import '../failures.dart';
 import '../manga_dex_catalog.dart';
 import '../manga_dex_language.dart';
 import '../manga_parser.dart';
+import '../manga_site_catalog.dart';
 import '../manga_source.dart';
 import '../story_page_fetcher.dart';
 import 'library.dart';
 
-/// Looks up series: MangaDex by search, every source by story link.
+/// Looks up series: Discover search by source, every source by story link.
 class Catalog {
-  Catalog({MangaDexCatalog? mangaDex, this._stories = const StoryPageFetcher()})
-    : _mangaDex = mangaDex ?? MangaDexCatalog();
+  Catalog({MangaDexCatalog? mangaDex, MangaSiteCatalog? sites, StoryPageFetcher stories = const StoryPageFetcher()})
+    : _mangaDex = mangaDex ?? MangaDexCatalog(),
+      _sites = sites ?? MangaSiteCatalog(stories: stories),
+      _stories = stories;
 
   final MangaDexCatalog _mangaDex;
+  final MangaSiteCatalog _sites;
   final StoryPageFetcher _stories;
 
-  Future<MangaDexSearchPage> search(
+  Future<DiscoverPage> discover(
+    DiscoverSource source,
     String query, {
     MangaDexLanguage language = MangaDexLanguage.english,
     int offset = 0,
-  }) => _mangaDex.search(query, language: language.code, offset: offset);
+  }) async {
+    if (source != DiscoverSource.mangaDex) {
+      return _sites.browse(source, query, offset: offset);
+    }
+    final page = await _mangaDex.search(query, language: language.code, offset: offset);
+    return (
+      results: [for (final hit in page.results) (url: mangaDexUrl(hit.id), title: hit.title, coverUrl: hit.coverUrl)],
+      nextOffset: page.nextOffset,
+      hasMore: page.hasMore,
+    );
+  }
 
   static String mangaDexUrl(String id) => 'https://mangadex.org/title/$id';
 
