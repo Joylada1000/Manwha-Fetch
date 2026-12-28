@@ -74,6 +74,8 @@ class Series {
     this.lastChapterUrl,
     this.openedAt = 0,
     this.saved = false,
+    this.downloadFolderTreeUri,
+    this.useMainDownloadFolder = false,
   }) : folders = folders ?? [],
        downloads = downloads ?? {},
        pages = pages ?? {},
@@ -107,6 +109,14 @@ class Series {
 
   /// Added by the reader, even with nothing downloaded.
   bool saved;
+
+  /// Tree of the dedicated automatic download folder for this story, keyed to
+  /// its stable story URL. Null when the story uses the Main Download Folder.
+  String? downloadFolderTreeUri;
+
+  /// True when the user chose "Use Main Folder" for this story. Persists so
+  /// subsequent downloads do not ask again.
+  bool useMainDownloadFolder;
 
   bool get isLocal => url.startsWith(localSeriesPrefix);
 
@@ -155,6 +165,8 @@ class Series {
     'lastChapterUrl': ?lastChapterUrl,
     'openedAt': openedAt,
     'saved': saved,
+    'downloadFolderTreeUri': ?downloadFolderTreeUri,
+    'useMainDownloadFolder': useMainDownloadFolder,
   };
 
   factory Series.fromJson(Map<String, Object?> json) => Series(
@@ -189,6 +201,8 @@ class Series {
     lastChapterUrl: json['lastChapterUrl'] as String?,
     openedAt: json['openedAt'] as int? ?? 0,
     saved: json['saved'] as bool? ?? false,
+    downloadFolderTreeUri: json['downloadFolderTreeUri'] as String?,
+    useMainDownloadFolder: json['useMainDownloadFolder'] as bool? ?? false,
   );
 }
 

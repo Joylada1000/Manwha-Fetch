@@ -17,6 +17,7 @@ import 'library/chapter_pages.dart';
 import 'library/library.dart';
 import 'library/library_folders.dart';
 import 'library/local_library.dart';
+import 'library/story_folders.dart';
 import 'publication.dart';
 import 'random_id.dart';
 
@@ -42,6 +43,8 @@ class AppController extends ChangeNotifier {
     required this.folderLock,
     this.coverFetcher = const CoverFetcher(),
     this.folderAccess,
+    this.createFolder,
+    this.openFolder,
     this.appVersion = '0.2.12 (23)',
     this.pageWindowBudgetBytes = 128 * 1024 * 1024,
   });
@@ -54,6 +57,43 @@ class AppController extends ChangeNotifier {
   /// Platform access for real folder renames and folder covers. Null in
   /// host-only tests that do not exercise files on a chosen tree.
   final LibraryFolderAccess? folderAccess;
+
+  /// Creates a child folder with its own persisted tree, when supported.
+  final FolderCreator? createFolder;
+
+  /// Opens the current Main Download Folder in the platform file UI.
+  final FolderOpener? openFolder;
+
+  /// Whether the current Main Download Folder has been checked this session.
+  bool storageChecked = false;
+
+  /// Result of the latest Main Download Folder accessibility check.
+  bool storageAccessible = false;
+
+  /// Why the configured Main Download Folder is unavailable, if known.
+  String? storageProblem;
+
+  /// Serializes automatic story-folder decisions across concurrent downloads.
+  final _storyFolderLock = AsyncMutex();
+
+  FolderCreator? get _folderCreator =>
+      createFolder ??
+      (folderAccess is LibraryFolderCreator
+          ? (folderAccess as LibraryFolderCreator).createFolder
+          : null);
+
+  FolderOpener? get _folderOpener =>
+      openFolder ??
+      (folderAccess is LibraryFolderOpener
+          ? (folderAccess as LibraryFolderOpener).openFolder
+          : null);
+
+  bool get hasMainFolder => (library.destinationUri?.trim().isNotEmpty ?? false);
+
+  /// True while a configured folder needs replacement or before setup.
+  bool get needsStorageSetup => !hasMainFolder || !storageAccessible;
+
+  bool get canOpenMainFolder => _folderOpener != null;
 
   /// Installed app version shown in Settings.
   final String appVersion;
@@ -97,6 +137,7 @@ class AppController extends ChangeNotifier {
 
   /// Reconciles with the scheduler and keeps watching active batches.
   Future<void> refresh() async {
+    await validateStorage();
     try {
       await queue.reconcile();
       problem = null;
@@ -164,15 +205,154 @@ class AppController extends ChangeNotifier {
     return null;
   }
 
-  Future<bool> chooseFolder() async {
+  /// Checks the persisted Main Download Folder without clearing it on failure.
+  Future<void> validateStorage() async {
+    final uri = library.destinationUri;
+    if (uri == null || uri.trim().isEmpty) {
+      storageChecked = true;
+      storageAccessible = false;
+      storageProblem = null;
+      notifyListeners();
+      return;
+    }
+    var accessible = false;
+    try {
+      accessible = await hasFolderAccess(uri);
+    } catch (_) {
+      accessible = false;
+    }
+    storageChecked = true;
+    storageAccessible = accessible;
+    if (accessible) {
+      storageProblem = null;
+    } else {
+      final name = library.destinationName;
+      storageProblem =
+          'The Main Download Folder${name == null || name.isEmpty ? '' : ' “$name”'} '
+          'is no longer accessible. Choose a replacement folder.';
+    }
+    notifyListeners();
+  }
+
+  void _applyMainFolder(String uri, String name) {
+    library
+      ..destinationUri = uri
+      ..destinationName = name;
+    storageChecked = true;
+    storageAccessible = true;
+    storageProblem = null;
+    problem = null;
+  }
+
+  /// Opens the picker for the current Main Download Folder, then persists it
+  /// only after access has been verified. Existing downloads stay untouched.
+  Future<bool> chooseMainFolder() => _act(() async {
     final folder = await pickFolder();
     if (folder == null) return false;
-    library
-      ..destinationUri = folder.uri
-      ..destinationName = folder.name
-      ..save();
-    notifyListeners();
+    if (!await hasFolderAccess(folder.uri)) {
+      throw const FolderAccessException(
+        'That folder is not accessible. Choose another folder.',
+      );
+    }
+    _applyMainFolder(folder.uri, folder.name);
+    library.save();
+    await library.flush();
     return true;
+  }, 'Could not change the Main Download Folder.');
+
+  /// Backwards-compatible alias used by older callers.
+  Future<bool> chooseFolder() => chooseMainFolder();
+
+  /// Opens the parent picker used by onboarding's "Create a new folder".
+  Future<({String uri, String name})?> pickSetupParentFolder() async {
+    try {
+      problem = null;
+      return await pickFolder();
+    } catch (failure) {
+      problem = failureMessage(failure) ?? 'Could not open the folder picker.';
+      notifyListeners();
+      return null;
+    }
+  }
+
+  /// Creates a new folder inside [parentTreeUri] and makes it the Main
+  /// Download Folder. Refuses duplicate names rather than overwriting.
+  Future<bool> createMainFolderInParent(
+    String parentTreeUri,
+    String name,
+  ) => _act(() async {
+    final clean = sanitizeDownloadFolderName(name, fallback: '');
+    if (clean.isEmpty) {
+      throw const IoFailure('Enter a folder name.');
+    }
+    if (!await hasFolderAccess(parentTreeUri)) {
+      throw const FolderAccessException(
+        'The parent folder is not accessible. Choose it again.',
+      );
+    }
+    final creator = _folderCreator;
+    if (creator == null) {
+      throw const IoFailure('This device cannot create folders here.');
+    }
+    final access = folderAccess;
+    final created = await folderLock.withLock(() async {
+      if (access != null) {
+        final root = await access.root(parentTreeUri);
+        if (root == null) {
+          throw const FolderAccessException(
+            'The parent folder is not accessible. Choose it again.',
+          );
+        }
+        final existing = await access.list(parentTreeUri, root.id);
+        if (existing.any(
+          (it) => it.name.trim().toLowerCase() == clean.toLowerCase(),
+        )) {
+          throw IoFailure(
+            'A folder named “$clean” already exists there. Choose another name.',
+          );
+        }
+      }
+      final folder = await creator(parentTreeUri, clean);
+      if (folder == null) {
+        throw const IoFailure('The new folder could not be created.');
+      }
+      if (!await hasFolderAccess(folder.treeUri)) {
+        if (access != null) {
+          try {
+            await access.delete(folder.uri);
+          } catch (_) {
+            // Best-effort rollback of an unusable new folder.
+          }
+        }
+        throw const FolderAccessException(
+          'The new folder is not accessible.',
+        );
+      }
+      return folder;
+    });
+    _applyMainFolder(created.treeUri, created.name);
+    library.save();
+    await library.flush();
+    return true;
+  }, 'Could not create the Main Download Folder.');
+
+  /// Opens the Main Download Folder in the platform file manager where possible.
+  Future<bool> openMainFolder() async {
+    final uri = library.destinationUri;
+    final opener = _folderOpener;
+    if (uri == null || uri.trim().isEmpty || opener == null) return false;
+    if (!await hasFolderAccess(uri)) {
+      storageAccessible = false;
+      storageProblem =
+          'The Main Download Folder is no longer accessible. Choose a replacement folder.';
+      notifyListeners();
+      return false;
+    }
+    try {
+      return await opener(uri);
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Chooses the local library root, then scans its manga folders.
@@ -210,6 +390,438 @@ class AppController extends ChangeNotifier {
     }
   }
 
+  Series _storyTarget(Series series) =>
+      library.series.putIfAbsent(series.url, () => series);
+
+  Future<({String uri, String name})> _requireMainFolder() async {
+    final uri = library.destinationUri;
+    if (uri == null || uri.trim().isEmpty) {
+      throw const FolderAccessException(
+        'Choose a Main Download Folder before downloading.',
+      );
+    }
+    if (!await hasFolderAccess(uri)) {
+      storageChecked = true;
+      storageAccessible = false;
+      final name = library.destinationName;
+      storageProblem =
+          'The Main Download Folder${name == null || name.isEmpty ? '' : ' “$name”'} '
+          'is no longer accessible. Choose a replacement folder.';
+      notifyListeners();
+      throw const FolderAccessException(
+        'The Main Download Folder is not accessible. Choose a replacement folder.',
+      );
+    }
+    storageChecked = true;
+    storageAccessible = true;
+    storageProblem = null;
+    return (uri: uri, name: library.destinationName ?? 'Main Folder');
+  }
+
+  SeriesFolder _rememberFolder(
+    Series target,
+    String treeUri, {
+    required String id,
+    required String uri,
+    required String name,
+  }) {
+    final existing = target.folders
+        .where((it) => it.treeUri == treeUri)
+        .firstOrNull;
+    if (existing != null) {
+      existing
+        ..id = id
+        ..uri = uri
+        ..name = name;
+      return existing;
+    }
+    final folder = SeriesFolder(
+      treeUri: treeUri,
+      id: id,
+      uri: uri,
+      name: name,
+      treeRoot: true,
+    );
+    target.folders.add(folder);
+    return folder;
+  }
+
+  /// Resolves where a story's next chapters should land. Returns null on an
+  /// error (with [problem] set), a ready destination for an existing story,
+  /// or a needs-choice decision that the UI turns into the organization dialog.
+  Future<StoryFolderDecision?> resolveStoryDownloadFolder(Series series) =>
+      _storyFolderLock.withLock(() async {
+        problem = null;
+        busy = true;
+        notifyListeners();
+        try {
+          final target = _storyTarget(series);
+          final access = folderAccess;
+          final creator = _folderCreator;
+          final mainUri = library.destinationUri;
+          if (access == null || creator == null) {
+            if (mainUri == null || mainUri.trim().isEmpty) {
+              return (needsChoice: false, destination: null);
+            }
+            return (
+              needsChoice: false,
+              destination: (
+                uri: mainUri,
+                name: library.destinationName ?? 'Main Folder',
+              ),
+            );
+          }
+          final main = await _requireMainFolder();
+          if (target.useMainDownloadFolder) {
+            return (needsChoice: false, destination: main);
+          }
+          final storedTree = target.downloadFolderTreeUri;
+          if (storedTree != null && storedTree.isNotEmpty) {
+            final root = await access.root(storedTree);
+            if (root == null) {
+              throw const IoFailure(
+                'The folder for this story is no longer accessible.',
+              );
+            }
+            final folder = _rememberFolder(
+              target,
+              storedTree,
+              id: root.id,
+              uri: root.uri,
+              name: root.name,
+            );
+            library.save();
+            await library.flush();
+            await _ensureStoryCover(target, folder.treeUri, root.id);
+            return (
+              needsChoice: false,
+              destination: (uri: folder.treeUri, name: folder.name),
+            );
+          }
+          if (target.folders.isNotEmpty) {
+            final mainFolder = target.folders
+                .where((it) => it.treeUri == mainUri)
+                .firstOrNull;
+            final dedicated = target.folders
+                .where((it) => it.treeUri != mainUri && it.treeRoot)
+                .toList();
+            if (dedicated.length == 1) {
+              final root = await access.root(dedicated.single.treeUri);
+              if (root == null) {
+                if (mainFolder != null) {
+                  target
+                    ..useMainDownloadFolder = true
+                    ..downloadFolderTreeUri = null;
+                  library.save();
+                  await library.flush();
+                  return (needsChoice: false, destination: main);
+                }
+                throw const IoFailure(
+                  'The folder for this story is no longer accessible.',
+                );
+              }
+              target.downloadFolderTreeUri = dedicated.single.treeUri;
+              final folder = _rememberFolder(
+                target,
+                dedicated.single.treeUri,
+                id: root.id,
+                uri: root.uri,
+                name: root.name,
+              );
+              library.save();
+              await library.flush();
+              await _ensureStoryCover(target, folder.treeUri, root.id);
+              return (
+                needsChoice: false,
+                destination: (uri: folder.treeUri, name: folder.name),
+              );
+            }
+            if (mainFolder != null) {
+              target
+                ..useMainDownloadFolder = true
+                ..downloadFolderTreeUri = null;
+              library.save();
+              await library.flush();
+              return (needsChoice: false, destination: main);
+            }
+          }
+          if (target.downloads.isNotEmpty) {
+            target.useMainDownloadFolder = true;
+            library.save();
+            await library.flush();
+            return (needsChoice: false, destination: main);
+          }
+          return const (needsChoice: true, destination: null);
+        } catch (failure) {
+          problem =
+              failureMessage(failure) ?? 'Could not prepare the story folder.';
+          return null;
+        } finally {
+          busy = false;
+          notifyListeners();
+        }
+      });
+
+  /// Creates (or reuses) this story's dedicated folder inside the current
+  /// Main Download Folder, writes its cover when missing, and persists the
+  /// stable story association.
+  Future<({String uri, String name})?> createStoryFolder(Series series) =>
+      _storyFolderLock.withLock(() async {
+        problem = null;
+        busy = true;
+        notifyListeners();
+        try {
+          final target = _storyTarget(series);
+          final access = folderAccess;
+          final creator = _folderCreator;
+          if (access == null || creator == null) {
+            return await _requireMainFolder();
+          }
+          if (target.useMainDownloadFolder) {
+            return await _requireMainFolder();
+          }
+          final storedTree = target.downloadFolderTreeUri;
+          if (storedTree != null && storedTree.isNotEmpty) {
+            final root = await access.root(storedTree);
+            if (root == null) {
+              throw const IoFailure(
+                'The folder for this story is no longer accessible.',
+              );
+            }
+            final folder = _rememberFolder(
+              target,
+              storedTree,
+              id: root.id,
+              uri: root.uri,
+              name: root.name,
+            );
+            library.save();
+            await library.flush();
+            await _ensureStoryCover(target, folder.treeUri, root.id);
+            return (uri: folder.treeUri, name: folder.name);
+          }
+          final main = await _requireMainFolder();
+          final created = await folderLock.withLock(() async {
+            final current = target.downloadFolderTreeUri;
+            if (current != null && current.isNotEmpty) {
+              final root = await access.root(current);
+              if (root != null) {
+                final folder = _rememberFolder(
+                  target,
+                  current,
+                  id: root.id,
+                  uri: root.uri,
+                  name: root.name,
+                );
+                return (
+                  treeUri: folder.treeUri,
+                  name: folder.name,
+                  id: root.id,
+                );
+              }
+            }
+            final mainRoot = await access.root(main.uri);
+            if (mainRoot == null) {
+              storageChecked = true;
+              storageAccessible = false;
+              storageProblem =
+                  'The Main Download Folder is no longer accessible. Choose a replacement folder.';
+              notifyListeners();
+              throw const FolderAccessException(
+                'The Main Download Folder is not accessible. Choose a replacement folder.',
+              );
+            }
+            final existing = await access.list(main.uri, mainRoot.id);
+            final folderName = uniqueDownloadFolderName(
+              sanitizeDownloadFolderName(target.title),
+              existing.map((it) => it.name),
+            );
+            final folder = await creator(main.uri, folderName);
+            if (folder == null) {
+              throw const IoFailure('The story folder could not be created.');
+            }
+            if (!await hasFolderAccess(folder.treeUri)) {
+              try {
+                await access.delete(folder.uri);
+              } catch (_) {
+                // Best-effort rollback of an unusable new folder.
+              }
+              throw const FolderAccessException(
+                'The new story folder is not accessible.',
+              );
+            }
+            target
+              ..downloadFolderTreeUri = folder.treeUri
+              ..useMainDownloadFolder = false;
+            _rememberFolder(
+              target,
+              folder.treeUri,
+              id: folder.id,
+              uri: folder.uri,
+              name: folder.name,
+            );
+            library.save();
+            await library.flush();
+            return (
+              treeUri: folder.treeUri,
+              name: folder.name,
+              id: folder.id,
+            );
+          });
+          await _ensureStoryCover(target, created.treeUri, created.id);
+          return (uri: created.treeUri, name: created.name);
+        } catch (failure) {
+          problem =
+              failureMessage(failure) ?? 'Could not create the story folder.';
+          return null;
+        } finally {
+          busy = false;
+          notifyListeners();
+        }
+      });
+
+  /// Persists "Use Main Folder" for this story so later chapters go straight
+  /// into the Main Download Folder without asking again.
+  Future<({String uri, String name})?> useMainFolderForStory(Series series) =>
+      _storyFolderLock.withLock(() async {
+        problem = null;
+        busy = true;
+        notifyListeners();
+        try {
+          final target = _storyTarget(series);
+          final main = await _requireMainFolder();
+          target
+            ..useMainDownloadFolder = true
+            ..downloadFolderTreeUri = null;
+          library.save();
+          await library.flush();
+          return main;
+        } catch (failure) {
+          problem = failureMessage(failure) ?? 'Could not use the Main Folder.';
+          return null;
+        } finally {
+          busy = false;
+          notifyListeners();
+        }
+      });
+
+  Future<Uint8List?> _storyCoverJpeg(Series series) async {
+    final url = series.coverUrl?.trim();
+    if (url != null && url.isNotEmpty) {
+      try {
+        final image = await coverFetcher.fetch(
+          storyUrl: series.url,
+          coverUrl: url,
+        );
+        final jpeg = encodeCoverJpeg(image.bytes);
+        if (jpeg != null) return jpeg;
+      } catch (_) {
+        // Fall through to an already cached cover, if any.
+      }
+    }
+    final cached = series.customCoverPath;
+    if (cached != null && cached.isNotEmpty) {
+      try {
+        final file = File(cached);
+        if (await file.exists()) {
+          return encodeCoverJpeg(await file.readAsBytes());
+        }
+      } catch (_) {
+        // Best effort; a missing cover must not block chapters.
+      }
+    }
+    return null;
+  }
+
+  static const _maxFolderCoverBytes = 16 * 1024 * 1024;
+
+  /// Writes `cover.jpg` into a dedicated story folder only when missing.
+  /// Always non-fatal: a cover failure never blocks chapter downloads.
+  Future<void> _ensureStoryCover(
+    Series series,
+    String treeUri,
+    String folderId,
+  ) async {
+    final access = folderAccess;
+    if (access == null) return;
+    try {
+      final initial = await folderLock.withLock(
+        () => access.list(treeUri, folderId),
+      );
+      if (initial.any(
+        (it) => !_isDirectory(it) && it.name.toLowerCase() == 'cover.jpg',
+      )) {
+        return;
+      }
+      final jpeg = await _storyCoverJpeg(series);
+      if (jpeg == null ||
+          jpeg.isEmpty ||
+          jpeg.length > _maxFolderCoverBytes) {
+        return;
+      }
+      final directory = coverDirectory;
+      await directory.create(recursive: true);
+      final temp = File(
+        p.join(directory.path, '.story-cover-${randomUuid()}.part'),
+      );
+      try {
+        await temp.writeAsBytes(jpeg, flush: true);
+        await folderLock.withLock(() async {
+          final entries = await access.list(treeUri, folderId);
+          if (entries.any(
+            (it) =>
+                !_isDirectory(it) && it.name.toLowerCase() == 'cover.jpg',
+          )) {
+            return;
+          }
+          final tempName = '.panelist-cover-tmp-${randomUuid()}.part';
+          final document = await access.create(
+            treeUri,
+            folderId,
+            tempName,
+            'image/jpeg',
+          );
+          if (document == null) return;
+          if (document.name != tempName) {
+            try {
+              await access.delete(document.uri);
+            } catch (_) {
+              // Best-effort cleanup of a rejected temporary cover.
+            }
+            return;
+          }
+          try {
+            await access.write(document.uri, temp.path);
+            final installed = await access.rename(document.uri, 'cover.jpg');
+            if (installed == null || installed.name != 'cover.jpg') {
+              try {
+                await access.delete(installed?.uri ?? document.uri);
+              } catch (_) {
+                // Best-effort cleanup; never disturb an existing cover.
+              }
+            }
+          } catch (_) {
+            try {
+              await access.delete(document.uri);
+            } catch (_) {
+              // Best-effort cleanup of the temporary cover document.
+            }
+          }
+        });
+      } finally {
+        if (await temp.exists()) {
+          try {
+            await temp.delete();
+          } catch (_) {
+            // Best-effort cleanup of the private temporary file.
+          }
+        }
+      }
+    } catch (_) {
+      // Cover handling is deliberately independent from chapter downloads.
+    }
+  }
+
   /// Picks a one-time destination for the next download without changing the global default.
   Future<({String uri, String name})?> chooseDownloadDestination() async {
     final folder = await pickFolder();
@@ -221,55 +833,123 @@ class AppController extends ChangeNotifier {
     return folder;
   }
 
+  bool get _managesStoryFolders =>
+      folderAccess != null && _folderCreator != null;
+
   /// Queues a series' chapters. Uses [destination] for this batch when given,
-  /// otherwise the library's global default (asking for one when none exists).
+  /// otherwise the library's global default. With managed folders, resolves
+  /// the story's dedicated folder by stable story ID (or asks via
+  /// [chooseStoryFolder] for a new story) and persists the association.
   /// Chapters already downloaded are never queued again.
   Future<bool> download(
     Series series,
     List<MangaChapter> chapters, {
     ({String uri, String name})? destination,
-  }) => _act(() async {
+    StoryFolderChooser? chooseStoryFolder,
+  }) async {
     var dest = destination;
     if (dest == null) {
-      if (library.destinationUri == null && !await chooseFolder()) return false;
-      dest = (
-        uri: library.destinationUri!,
-        name: library.destinationName ?? '',
-      );
+      if (_managesStoryFolders) {
+        try {
+          final decision = await resolveStoryDownloadFolder(series);
+          if (decision == null) return false;
+          if (decision.needsChoice) {
+            if (chooseStoryFolder == null) {
+              problem = 'Choose how to organize this story before downloading.';
+              notifyListeners();
+              return false;
+            }
+            final action = await chooseStoryFolder(series);
+            if (action == null) return false;
+            final chosen = action == StoryFolderAction.createFolder
+                ? await createStoryFolder(series)
+                : await useMainFolderForStory(series);
+            if (chosen == null) return false;
+            dest = chosen;
+          } else {
+            dest = decision.destination;
+          }
+        } catch (failure) {
+          problem =
+              failureMessage(failure) ?? 'Could not prepare the download folder.';
+          notifyListeners();
+          return false;
+        }
+        if (dest == null) {
+          problem = 'Choose a Main Download Folder before downloading.';
+          notifyListeners();
+          return false;
+        }
+      } else {
+        return _act(() async {
+          var legacy = library.destinationUri;
+          if (legacy == null || legacy.trim().isEmpty) {
+            final folder = await pickFolder();
+            if (folder == null) return false;
+            if (!await hasFolderAccess(folder.uri)) {
+              throw const FolderAccessException(
+                'The destination folder is not accessible.',
+              );
+            }
+            _applyMainFolder(folder.uri, folder.name);
+            legacy = library.destinationUri;
+          }
+          return _scheduleDownloadUnlocked(
+            series,
+            chapters,
+            (uri: legacy!, name: library.destinationName ?? ''),
+          );
+        }, 'Could not schedule the download.');
+      }
     }
+    return _scheduleDownload(series, chapters, dest);
+  }
+
+  Future<bool> _scheduleDownload(
+    Series series,
+    List<MangaChapter> chapters,
+    ({String uri, String name}) dest,
+  ) => _act(
+    () => _scheduleDownloadUnlocked(series, chapters, dest),
+    'Could not schedule the download.',
+  );
+
+  Future<bool> _scheduleDownloadUnlocked(
+    Series series,
+    List<MangaChapter> chapters,
+    ({String uri, String name}) dest,
+  ) async {
     if (!await hasFolderAccess(dest.uri)) {
+      if (dest.uri == library.destinationUri) {
+        storageChecked = true;
+        storageAccessible = false;
+        storageProblem =
+            'The Main Download Folder is no longer accessible. Choose a replacement folder.';
+      }
       throw const FolderAccessException(
         'The destination folder is not accessible.',
       );
     }
     await requestNotifications();
     library.save();
-    try {
-      final added = await queue.add(
-        BatchRequest(
-          storyUrl: series.url,
-          outputFormat: library.format,
-          destinationUri: dest.uri,
-          chapters: [
-            for (final it in chapters)
-              if (!series.downloads.containsKey(it.url) &&
-                  stateOf(series, it.url) == null)
-                it,
-          ],
-          chapterConcurrency: library.chapterConcurrency,
-        ),
-      );
-      if (!added.ownsActiveSlot)
-        throw IoFailure(added.error ?? 'Could not schedule the download.');
-    } on FolderAccessException {
-      if (destination == null) {
-        library.destinationUri = library.destinationName = null;
-        library.save();
-      }
-      rethrow;
-    }
+    final added = await queue.add(
+      BatchRequest(
+        storyUrl: series.url,
+        outputFormat: library.format,
+        destinationUri: dest.uri,
+        chapters: [
+          for (final it in chapters)
+            if (!series.downloads.containsKey(it.url) &&
+                stateOf(series, it.url) == null)
+              it,
+        ],
+        chapterConcurrency: library.chapterConcurrency,
+      ),
+    );
+    if (!added.ownsActiveSlot)
+      throw IoFailure(added.error ?? 'Could not schedule the download.');
     return true;
-  }, 'Could not schedule the download.');
+  }
 
   Future<bool> retry(String batchId) => _act(() async {
     final next = await queue.retry(batchId);
@@ -369,12 +1049,15 @@ class AppController extends ChangeNotifier {
   ) async {
     final folders = target.folders;
     if (folders.isEmpty) return null;
+    if (target.useMainDownloadFolder) return null;
+    final mainUri = library.destinationUri;
     for (final folder in folders) {
       if (!folder.treeRoot) {
         if (!folder.resolved)
           throw const IoFailure('The story folder is no longer available.');
         continue;
       }
+      if (mainUri != null && folder.treeUri == mainUri) continue;
       final document = await access.root(folder.treeUri);
       if (document == null)
         throw const IoFailure(
@@ -385,12 +1068,20 @@ class AppController extends ChangeNotifier {
         ..uri = document.uri
         ..name = document.name;
     }
-    if (folders.length != 1 || !folders.single.resolved) {
+    final dedicated = folders
+        .where(
+          (it) =>
+              !it.treeRoot ||
+              !(mainUri != null && it.treeUri == mainUri),
+        )
+        .toList();
+    if (dedicated.length != 1 || !dedicated.single.resolved) {
+      if (dedicated.isEmpty) return null;
       throw const IoFailure(
         'This story is saved in more than one folder. Rename it in the file manager instead.',
       );
     }
-    final folder = folders.single;
+    final folder = dedicated.single;
     if (_folderIsShared(target, folder)) {
       throw const IoFailure(
         'This folder is shared with another story, so its name and cover are left unchanged.',
@@ -495,17 +1186,8 @@ class AppController extends ChangeNotifier {
     }
   }, 'Could not update the cover.');
 
-  static String _coverFileBase(String title) {
-    final cleaned = title
-        .replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), ' ')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim()
-        .replaceAll(RegExp(r'[. ]+$'), '');
-    final clipped = cleaned.length > 80
-        ? cleaned.substring(0, 80).trim()
-        : cleaned;
-    return clipped.isEmpty ? 'Story' : clipped;
-  }
+  static String _coverFileBase(String title) =>
+      sanitizeDownloadFolderName(title, fallback: 'Story', maxLength: 80);
 
   /// Downloads the story's source cover image and saves it in device Downloads.
   /// Returns the saved location, or null with [problem] set.
@@ -774,6 +1456,9 @@ class AppController extends ChangeNotifier {
     }
     if (newFolder.treeRoot == false) {
       library.localFolderAliases[newFolder.id] = oldFolder.id;
+    }
+    if (target.downloadFolderTreeUri == oldFolder.treeUri) {
+      target.downloadFolderTreeUri = newFolder.treeUri;
     }
     library.save();
     await library.flush();

@@ -24,13 +24,72 @@ class SettingsScreen extends StatelessWidget {
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            _section('Downloads', [
+            _section('Storage', [
               ListTile(
                 leading: const Icon(Icons.folder_outlined),
-                title: const Text('Download folder'),
-                subtitle: Text(library.destinationName ?? 'Not chosen'),
-                onTap: controller.chooseFolder,
+                title: const Text('Main Download Folder'),
+                subtitle: Text(
+                  '${library.destinationName ?? 'Not chosen'}\n'
+                  '${controller.storageAccessible ? 'Accessible' : (controller.storageChecked ? 'Unavailable' : 'Not checked')}',
+                ),
+                isThreeLine: true,
               ),
+              ListTile(
+                leading: const Icon(Icons.drive_file_move_outline),
+                title: const Text('Change Main Download Folder'),
+                subtitle: const Text('Existing downloads are not moved or deleted'),
+                enabled: !controller.busy,
+                onTap: () async {
+                  final ok = await controller.chooseMainFolder();
+                  if (!context.mounted) return;
+                  final problem = controller.problem;
+                  if (!ok) {
+                    if (problem != null) showProblem(context, problem);
+                    return;
+                  }
+                  showProblem(
+                    context,
+                    'Main Download Folder changed. Existing downloads were not moved.',
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.fact_check_outlined),
+                title: const Text('Validate folder access'),
+                enabled: !controller.busy,
+                onTap: () async {
+                  await controller.validateStorage();
+                  if (!context.mounted) return;
+                  if (controller.storageAccessible) {
+                    showProblem(context, 'Main Download Folder is accessible.');
+                  } else {
+                    showProblem(
+                      context,
+                      controller.storageProblem ??
+                          'The Main Download Folder is not accessible.',
+                    );
+                  }
+                },
+              ),
+              if (controller.canOpenMainFolder)
+                ListTile(
+                  leading: const Icon(Icons.open_in_new),
+                  title: const Text('Open folder'),
+                  subtitle: Text(library.destinationName ?? 'Main Download Folder'),
+                  onTap: () async {
+                    final opened = await controller.openMainFolder();
+                    if (!context.mounted) return;
+                    if (!opened) {
+                      showProblem(
+                        context,
+                        controller.storageProblem ??
+                            'Could not open the folder in a file manager.',
+                      );
+                    }
+                  },
+                ),
+            ]),
+            _section('Downloads', [
               ListTile(
                 leading: const Icon(Icons.description_outlined),
                 title: const Text('File format'),

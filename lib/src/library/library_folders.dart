@@ -3,6 +3,16 @@ import '../publication.dart';
 /// The renamed folder as returned by the platform.
 typedef RenamedFolder = ({String treeUri, String uri, String id, String name});
 
+/// Optional platform capability: creates a child folder inside an existing tree.
+abstract interface class LibraryFolderCreator {
+  Future<RenamedFolder?> createFolder(String parentTreeUri, String name);
+}
+
+/// Optional platform capability: opens a tree folder in the system file UI.
+abstract interface class LibraryFolderOpener {
+  Future<bool> openFolder(String treeUri);
+}
+
 /// Folder primitives needed to rename real folders and replace `cover.jpg`.
 ///
 /// Implementations keep document identity checks in the platform layer; the

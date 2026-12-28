@@ -11,7 +11,6 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.pdf.PdfDocument
 import android.graphics.pdf.PdfRenderer
-import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
@@ -62,6 +61,7 @@ class PlatformBridge(
                 result.success(null)
             }
             "pickFolder" -> activity?.pickFolder(result) ?: result.error("no-activity", "Open the app to choose a folder.", null)
+            "openFolder" -> activity?.openFolder(call.argument<String>("tree")!!, result) ?: result.success(false)
             "pickImage" -> activity?.pickImage(result) ?: result.error("no-activity", "Open the app to choose a cover.", null)
             "requestNotifications" -> activity?.requestNotifications(result)
                 ?: result.success(DownloadNotifications.permitted(context))
@@ -141,21 +141,57 @@ class PlatformBridge(
                 DocumentsContract.createDocument(resolver, parent, text("mime"), text("name"))
                     ?.let { SafFolders.get(context, it) }
             }
+            "createFolder" -> {
+                val tree = Uri.parse(text("tree"))
+                val created = DocumentsContract.createDocument(
+                    resolver,
+                    SafFolders.rootDocument(tree),
+                    DocumentsContract.Document.MIME_TYPE_DIR,
+                    text("name"),
+                ) ?: return null
+                val id = DocumentsContract.getDocumentId(created)
+                try {
+                    // The parent tree's persisted grant covers descendants, so
+                    // address the new folder by tree-scoped document URI instead
+                    // of requesting a separate (nonexistent) persistable grant.
+                    val folderUri = DocumentsContract.buildDocumentUriUsingTree(tree, id)
+                    check(SafFolders.hasAccess(context, folderUri.toString())) {
+                        "The new folder is not accessible."
+                    }
+                    val info = SafFolders.get(context, folderUri)
+                        ?: error("The new folder could not be read.")
+                    mapOf(
+                        "treeUri" to folderUri.toString(),
+                        "uri" to folderUri.toString(),
+                        "id" to id,
+                        "name" to (info["name"]?.toString() ?: text("name")),
+                    )
+                } catch (failure: Throwable) {
+                    runCatching { DocumentsContract.deleteDocument(resolver, created) }
+                    throw failure
+                }
+            }
             "rename" -> DocumentsContract.renameDocument(resolver, Uri.parse(text("uri")), text("name"))
                 ?.let { SafFolders.get(context, it) }
             "renameRoot" -> {
                 val tree = Uri.parse(text("tree"))
                 val oldRoot = SafFolders.rootDocument(tree)
+                val oldName = SafFolders.get(context, oldRoot)?.get("name")?.toString()
                 val renamed = DocumentsContract.renameDocument(resolver, oldRoot, text("name")) ?: return null
                 val id = DocumentsContract.getDocumentId(renamed)
-                val authority = tree.authority ?: return null
-                val newTree = DocumentsContract.buildTreeDocumentUri(authority, id)
-                resolver.takePersistableUriPermission(
-                    newTree,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-                )
-                val document = DocumentsContract.buildDocumentUriUsingTree(newTree, id)
-                SafFolders.get(context, document)?.plus("treeUri" to newTree.toString())
+                if (!SafFolders.isTreeDocument(tree) &&
+                    id != DocumentsContract.getTreeDocumentId(tree)
+                ) {
+                    // Renaming a picked tree root changed its tree ID; the old
+                    // persisted grant cannot cover the new tree. Undo rather
+                    // than leave a folder the app can no longer open.
+                    if (oldName != null) {
+                        runCatching { DocumentsContract.renameDocument(resolver, renamed, oldName) }
+                    }
+                    return null
+                }
+                val updated = DocumentsContract.buildDocumentUriUsingTree(tree, id)
+                SafFolders.get(context, updated)?.plus("treeUri" to updated.toString())
             }
             "writeDocument" -> {
                 val descriptor = resolver.openFileDescriptor(Uri.parse(text("uri")), "wt")

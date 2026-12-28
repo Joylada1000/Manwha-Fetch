@@ -8,13 +8,24 @@ import android.provider.DocumentsContract.Document
 
 /** DocumentsContract reads; documents cross to Dart as maps. */
 object SafFolders {
+    /** True for tree-scoped document URIs (`tree/<treeId>/document/<docId>`). */
+    fun isTreeDocument(uri: Uri): Boolean {
+        val segments = uri.pathSegments
+        return segments.size >= 4 && segments[0] == "tree" && segments[2] == "document"
+    }
+
+    /** Document ID of the folder represented by a tree or tree-scoped document URI. */
+    fun folderDocumentId(uri: Uri): String =
+        if (isTreeDocument(uri)) DocumentsContract.getDocumentId(uri)
+        else DocumentsContract.getTreeDocumentId(uri)
+
     fun rootDocument(tree: Uri): Uri =
-        DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+        DocumentsContract.buildDocumentUriUsingTree(tree, folderDocumentId(tree))
 
     fun rootDocumentInfo(context: Context, tree: Uri): Map<String, Any?>? = get(context, rootDocument(tree))
 
     fun list(context: Context, tree: Uri): List<Map<String, Any?>> =
-        listChildren(context, tree, DocumentsContract.getTreeDocumentId(tree))
+        listChildren(context, tree, folderDocumentId(tree))
 
     fun listChildren(context: Context, tree: Uri, documentId: String): List<Map<String, Any?>> {
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, documentId)
@@ -35,8 +46,15 @@ object SafFolders {
 
     fun hasAccess(context: Context, value: String): Boolean = try {
         val uri = Uri.parse(value)
+        val authority = uri.authority
+        val treeId = DocumentsContract.getTreeDocumentId(uri)
+        // Child folders created inside a picked tree are addressed as
+        // tree-scoped document URIs; the persisted grant stays on the parent tree.
         val persisted = context.contentResolver.persistedUriPermissions.any {
-            it.uri == uri && it.isReadPermission && it.isWritePermission
+            it.uri.authority == authority &&
+                it.isReadPermission &&
+                it.isWritePermission &&
+                runCatching { DocumentsContract.getTreeDocumentId(it.uri) }.getOrNull() == treeId
         }
         persisted && context.contentResolver.query(
             rootDocument(uri), arrayOf(Document.COLUMN_DOCUMENT_ID), null, null, null,

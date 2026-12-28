@@ -21,8 +21,12 @@ import 'src/ui/app.dart';
 import 'src/ui/ram_pages.dart';
 
 /// Also the entry point of the engine that background jobs start without a view.
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  runApp(PanelistBootstrap(initialize: _initialize));
+}
+
+Future<AppController> _initialize() async {
   final info = await platformInfo();
   PaintingBinding.instance.imageCache.maximumSizeBytes = 32 * mib;
   // Sources see the same user agent the platform's own HTTP stack would send.
@@ -73,39 +77,37 @@ Future<void> main() async {
       (slot, batchId) => reportProgress(slot, batchId, 'Waiting in queue'),
     ),
   );
-  runApp(
-    PanelistApp(
-      controller: AppController(
-        queue: queue,
-        gate: gate,
-        folderLock: folderLock,
-        folderAccess: const AndroidLibraryFolderAccess(),
-        appVersion: info.appVersion,
+  final controller = AppController(
+    queue: queue,
+    gate: gate,
+    folderLock: folderLock,
+    folderAccess: const AndroidLibraryFolderAccess(),
+    appVersion: info.appVersion,
 
-        library: library,
-        catalog: Catalog(),
-        pages: ChapterPages(
-          Directory(info.cacheRoot),
-          copyDocument: copyDocument,
-          renderPdf: renderPdf,
-        ),
-        localLibrary: localLibrary,
-        hasFolderAccess: hasFolderAccess,
-        pickFolder: pickFolder,
-        pickImage: pickImage,
-        coverDirectory: Directory(
-          p.join(Directory(info.libraryPath).parent.path, 'covers'),
-        ),
-        saveCoverToDownloads: saveCoverToDownloads,
-        imageBounds: (file) => const AndroidPackagerBackend().bounds(file),
-        requestNotifications: requestNotificationPermission,
-        renameDocument: renameDocument,
-        deleteDocument: deleteDocument,
-        pageSizes: _pageSizeCatalog.resolve,
-        pageWindowBudgetBytes: windowBudget,
-      ),
+    library: library,
+    catalog: Catalog(),
+    pages: ChapterPages(
+      Directory(info.cacheRoot),
+      copyDocument: copyDocument,
+      renderPdf: renderPdf,
     ),
+    localLibrary: localLibrary,
+    hasFolderAccess: hasFolderAccess,
+    pickFolder: pickFolder,
+    pickImage: pickImage,
+    coverDirectory: Directory(
+      p.join(Directory(info.libraryPath).parent.path, 'covers'),
+    ),
+    saveCoverToDownloads: saveCoverToDownloads,
+    imageBounds: (file) => const AndroidPackagerBackend().bounds(file),
+    requestNotifications: requestNotificationPermission,
+    renameDocument: renameDocument,
+    deleteDocument: deleteDocument,
+    pageSizes: _pageSizeCatalog.resolve,
+    pageWindowBudgetBytes: windowBudget,
   );
+  await controller.validateStorage();
+  return controller;
 }
 
 final _pageSizeCatalog = PageMetadataCache(boundsAll: boundsList);

@@ -5,6 +5,7 @@ import '../batch_model.dart';
 import '../chapter.dart';
 import '../failures.dart';
 import '../library/library.dart';
+import '../library/story_folders.dart';
 import '../manga_dex_language.dart';
 import 'reader_screen.dart';
 import 'theme.dart';
@@ -80,6 +81,28 @@ class _SeriesScreenState extends State<SeriesScreen> {
     if (mounted) setState(() => _loading = false);
   }
 
+  Future<StoryFolderAction?> _chooseStoryFolder(Series series) => showDialog(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Organize your download?'),
+      content: const Text(
+        'Would you like to create a dedicated folder for this story?',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () =>
+              Navigator.pop(dialogContext, StoryFolderAction.useMainFolder),
+          child: const Text('Use Main Folder'),
+        ),
+        FilledButton(
+          onPressed: () =>
+              Navigator.pop(dialogContext, StoryFolderAction.createFolder),
+          child: const Text('Create Folder'),
+        ),
+      ],
+    ),
+  );
+
   Future<void> _download(Series series) async {
     final chapters = [
       for (final it in series.chapters)
@@ -89,6 +112,9 @@ class _SeriesScreenState extends State<SeriesScreen> {
       series,
       chapters,
       destination: _destinationOverride,
+      chooseStoryFolder: _destinationOverride == null
+          ? _chooseStoryFolder
+          : null,
     );
     if (!mounted) return;
     if (started) setState(_selected.clear);
@@ -460,8 +486,20 @@ class _SeriesScreenState extends State<SeriesScreen> {
 
   String get _destinationName {
     final override = _destinationOverride;
-    if (override != null)
+    if (override != null) {
       return 'This batch to ${override.name.isEmpty ? 'selected folder' : override.name}';
+    }
+    final series = _series;
+    final tree = series?.downloadFolderTreeUri;
+    if (series != null && tree != null && tree.isNotEmpty) {
+      final folder = series.folders
+          .where((it) => it.treeUri == tree && it.name.isNotEmpty)
+          .firstOrNull;
+      if (folder != null) return folder.name;
+    }
+    if (series?.useMainDownloadFolder ?? false) {
+      return 'Main Download Folder${_controller.library.destinationName == null ? '' : ' • ${_controller.library.destinationName}'}';
+    }
     return _controller.library.destinationName ?? 'Choose download folder';
   }
 

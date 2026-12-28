@@ -16,6 +16,22 @@ Some tests also use `magick`, and `pdfinfo` / `pdftoppm` / `unzip` when present.
 
 ## Downloads
 
+On first launch the app asks for a Main Download Folder before opening Home. You can create a
+new folder under a parent or pick an existing folder. The choice is persisted and checked on
+every launch; if access is revoked, the app asks for a replacement without clearing the old
+setting or touching existing downloads.
+
+- **Story folders:** the first download for a story asks `Organize your download?` with
+  **Create Folder** or **Use Main Folder**. A dedicated folder uses the sanitized story title,
+  handles duplicate names safely, and gets a real JPEG `cover.jpg` when missing (an existing
+  `cover.jpg` is never overwritten and cover failures never block chapter downloads). The
+  association is keyed to the stable story URL, reused for later chapters and saved across
+  restarts.
+- **Settings > Storage:** shows the current Main Download Folder and its accessibility, with
+  **Change Main Download Folder**, **Validate folder access**, and **Open folder** where the
+  device supports it. Changing the main folder does not move, delete or modify existing
+  downloads; existing story associations stay attached where still accessible.
+
 Each queued series takes one of 12 slots. A slot has its own manifest folder and Android job,
 so it keeps the single-batch guarantees; one lock serializes writes to the chosen folder.
 Every series is scheduled as soon as it is added (Android 14 refuses new download jobs from a
@@ -132,7 +148,9 @@ jobs start it without a view.
   search and browse their public HTML catalogs with the same pagination, retry and
   dedupe flow. Pasted links still open supported stories. Series opened from Discover
   hide Rename story and Change cover, and offer Download story cover to save the source
-  cover image to device Downloads; Library keeps both story actions.
+  cover image to device Downloads; Library keeps both story actions. Startup shows
+  an animated Panelist loading screen while the engine initializes, then crossfades
+  into the app with reduced-motion support.
 - **0.2.10:** MangaDex chapter language setting (Settings > MangaDex, default
   English; used for new searches and series), Discover search pagination with
   Load more, retry and dedupe, and bounded chapter-feed retries with explicit

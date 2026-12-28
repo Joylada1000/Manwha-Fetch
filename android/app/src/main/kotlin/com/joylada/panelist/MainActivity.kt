@@ -4,6 +4,8 @@ import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -44,6 +46,22 @@ class MainActivity : FlutterActivity() {
             )
         }
         startActivityForResult(intent, PICK_IMAGE)
+    }
+
+    /** Opens the chosen tree folder in a file manager when one handles it. */
+    fun openFolder(treeUri: String, result: MethodChannel.Result) {
+        try {
+            val tree = Uri.parse(treeUri)
+            val document = SafFolders.rootDocument(tree)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(document, DocumentsContract.Document.MIME_TYPE_DIR)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(intent)
+            result.success(true)
+        } catch (_: Exception) {
+            result.success(false)
+        }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {

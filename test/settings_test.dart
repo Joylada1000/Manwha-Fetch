@@ -152,7 +152,7 @@ void main() {
         'panelist-settings-language',
       );
       addTearDown(() => temp.deleteSync(recursive: true));
-      tester.view.physicalSize = const Size(430, 1800);
+      tester.view.physicalSize = const Size(430, 2400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);

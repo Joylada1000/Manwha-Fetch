@@ -172,6 +172,31 @@ Future<RenamedFolder?> renameRootFolder(String treeUri, String name) async {
   );
 }
 
+/// Creates a child folder under [treeUri].
+///
+/// Returns a tree-scoped document URI covered by the parent tree's persisted
+/// grant; no separate persistable permission is needed for the child.
+Future<RenamedFolder?> createFolderInTree(
+  String treeUri,
+  String name,
+) async {
+  final folder = await _call<Map<Object?, Object?>>('createFolder', {
+    'tree': treeUri,
+    'name': name,
+  });
+  if (folder == null) return null;
+  return (
+    treeUri: folder['treeUri'] as String,
+    uri: folder['uri'] as String,
+    id: folder['id'] as String,
+    name: folder['name'] as String,
+  );
+}
+
+/// Opens a chosen tree folder in the system file manager where supported.
+Future<bool> openFolderInSystem(String treeUri) async =>
+    await _call<bool>('openFolder', {'tree': treeUri}) ?? false;
+
 Future<SafDocument?> createChild(
   String treeUri,
   String parentId,
@@ -190,7 +215,8 @@ Future<SafDocument?> createChild(
 Future<void> writeDocument(String documentUri, String sourcePath) =>
     _call<void>('writeDocument', {'uri': documentUri, 'path': sourcePath});
 
-class AndroidLibraryFolderAccess implements LibraryFolderAccess {
+class AndroidLibraryFolderAccess
+    implements LibraryFolderAccess, LibraryFolderCreator, LibraryFolderOpener {
   const AndroidLibraryFolderAccess();
 
   @override
@@ -199,6 +225,13 @@ class AndroidLibraryFolderAccess implements LibraryFolderAccess {
   @override
   Future<RenamedFolder?> renameRoot(String treeUri, String name) =>
       renameRootFolder(treeUri, name);
+
+  @override
+  Future<RenamedFolder?> createFolder(String parentTreeUri, String name) =>
+      createFolderInTree(parentTreeUri, name);
+
+  @override
+  Future<bool> openFolder(String treeUri) => openFolderInSystem(treeUri);
 
   @override
   Future<List<SafDocument>> list(String treeUri, String folderId) =>
