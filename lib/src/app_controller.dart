@@ -774,7 +774,7 @@ class AppController extends ChangeNotifier {
           )) {
             return;
           }
-          final tempName = '.panelist-cover-tmp-${randomUuid()}.part';
+          final tempName = '.panelist-cover-tmp-${randomUuid()}.jpg';
           final document = await access.create(
             treeUri,
             folderId,
@@ -1543,7 +1543,7 @@ class _CoverTransaction {
           (it) => AppController._coverFileNames.contains(it.name.toLowerCase()),
         )
         .toList();
-    final tempName = '.panelist-cover-tmp-${randomUuid()}.part';
+    final tempName = '.panelist-cover-tmp-${randomUuid()}.jpg';
     final temp = await access.create(
       folder.treeUri,
       folder.id,

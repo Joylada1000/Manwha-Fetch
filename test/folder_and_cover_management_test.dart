@@ -195,8 +195,25 @@ class _FakeFolderAccess implements LibraryFolderAccess {
     if (!trees.containsKey(treeUri)) return null;
     final parent = nodes[parentId];
     if (parent == null || !parent.isDir) return null;
-    if (children(parentId).any((it) => it.name == name)) return null;
-    final node = _Node(_newId(), name, bytes: Uint8List(0), parent: parentId);
+    // Mimic Android ExternalStorageProvider: a display name whose extension
+    // does not match the MIME type gets the MIME extension appended.
+    final expectedExtension = switch (mimeType) {
+      'image/jpeg' => 'jpg',
+      'image/png' => 'png',
+      _ => null,
+    };
+    final actualName = expectedExtension == null
+        ? name
+        : name.toLowerCase().endsWith('.$expectedExtension')
+        ? name
+        : '$name.$expectedExtension';
+    if (children(parentId).any((it) => it.name == actualName)) return null;
+    final node = _Node(
+      _newId(),
+      actualName,
+      bytes: Uint8List(0),
+      parent: parentId,
+    );
     nodes[node.id] = node;
     return _doc(node);
   }
