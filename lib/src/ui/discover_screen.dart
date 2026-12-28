@@ -9,9 +9,21 @@ import 'theme.dart';
 import 'widgets.dart';
 
 class DiscoverScreen extends StatefulWidget {
-  const DiscoverScreen(this.controller, {super.key});
+  const DiscoverScreen(
+    this.controller, {
+    super.key,
+    this.linkStoryUrl,
+    this.linkStoryTitle,
+  });
 
   final AppController controller;
+
+  /// When set, Discover is in website-linking mode: selecting a result returns
+  /// its [DiscoverHit] to the caller instead of opening the series page.
+  final String? linkStoryUrl;
+  final String? linkStoryTitle;
+
+  bool get linking => linkStoryUrl != null;
 
   @override
   State<DiscoverScreen> createState() => _DiscoverScreenState();
@@ -34,7 +46,13 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   @override
   void initState() {
     super.initState();
-    _search('');
+    final title = widget.linkStoryTitle?.trim() ?? '';
+    if (widget.linking && title.isNotEmpty) {
+      _query.text = title;
+      _search(title);
+    } else {
+      _search('');
+    }
   }
 
   @override
@@ -45,10 +63,17 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   }
 
   /// A link opens that series; anything else searches the selected source.
+  /// Linking mode returns a pasted link for confirmation instead of opening it.
   void _submit(String value) {
     final input = value.trim();
     if (input.startsWith(RegExp('https?://'))) {
-      openSeries(context, widget.controller, input);
+      if (widget.linking) {
+        Navigator.of(context).pop<DiscoverHit>(
+          (url: input, title: 'Pasted link', coverUrl: null),
+        );
+      } else {
+        openSeries(context, widget.controller, input);
+      }
     } else {
       _search(input);
     }
@@ -139,11 +164,31 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('Discover', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 26)),
+      title: widget.linking
+          ? const Text('Link Website', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 24))
+          : const Text('Discover', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 26)),
     ),
     body: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (widget.linking)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: Row(
+              spacing: 8,
+              children: [
+                const Icon(Icons.link, size: 16, color: accent),
+                Expanded(
+                  child: Text(
+                    'For ${widget.linkStoryTitle ?? 'this library story'}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: faint, fontSize: 13),
+                  ),
+                ),
+              ],
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: TextField(
@@ -208,7 +253,10 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               return SeriesTile(
                 title: hit.title,
                 coverUrl: hit.coverUrl,
-                onTap: () => openSeries(context, widget.controller, hit.url),
+                subtitle: widget.linking ? 'Select this website entry' : null,
+                onTap: widget.linking
+                    ? () => Navigator.of(context).pop<DiscoverHit>(hit)
+                    : () => openSeries(context, widget.controller, hit.url),
               );
             },
           ),

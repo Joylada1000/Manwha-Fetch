@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
@@ -7,6 +8,8 @@ import '../chapter.dart';
 import '../chapter_number.dart';
 import '../compression.dart';
 import '../manga_dex_language.dart';
+import '../random_id.dart';
+import 'website_links.dart';
 
 /// A chapter file in the destination folder.
 typedef Download = ({String uri, String name});
@@ -62,6 +65,7 @@ class Series {
   Series({
     required this.url,
     required this.title,
+    String? libraryId,
     this.customTitle,
     this.coverUrl,
     this.customCoverPath,
@@ -76,13 +80,25 @@ class Series {
     this.saved = false,
     this.downloadFolderTreeUri,
     this.useMainDownloadFolder = false,
-  }) : folders = folders ?? [],
+    this.websiteLink,
+    Map<String, ManualChapterMark>? manualChapters,
+  }) : libraryId = switch (libraryId) {
+         final value when value != null && value.trim().isNotEmpty => value,
+         _ => randomUuid(),
+       },
+       folders = folders ?? [],
        downloads = downloads ?? {},
        pages = pages ?? {},
-       read = read ?? {};
+       read = read ?? {},
+       manualChapters = manualChapters ?? {};
 
   /// Story URL; the key that ties batches to a series.
   final String url;
+
+  /// Immutable internal identity. Manual marks and website relationships use
+  /// this rather than source URLs, which can change across refreshes/rescans.
+  final String libraryId;
+
   String title;
 
   /// User-set display name that survives source refreshes and local rescans.
@@ -118,6 +134,13 @@ class Series {
   /// subsequent downloads do not ask again.
   bool useMainDownloadFolder;
 
+  /// The website entry associated with this library story, if any.
+  WebsiteLink? websiteLink;
+
+  /// Externally downloaded website chapters. Kept separately from real files
+  /// and from the website relationship so unlinking/relinking never erases it.
+  final Map<String, ManualChapterMark> manualChapters;
+
   bool get isLocal => url.startsWith(localSeriesPrefix);
 
   bool get hasCustomCover => customCoverPath != null;
@@ -138,6 +161,7 @@ class Series {
   }
 
   Map<String, Object?> toJson() => {
+    'libraryId': libraryId,
     'url': url,
     'title': title,
     'customTitle': ?customTitle,
@@ -167,9 +191,18 @@ class Series {
     'saved': saved,
     'downloadFolderTreeUri': ?downloadFolderTreeUri,
     'useMainDownloadFolder': useMainDownloadFolder,
+    'websiteLink': ?websiteLink?.toJson(),
+    'manualChapters': {
+      for (final entry in manualChapters.entries)
+        entry.key: entry.value.toJson(),
+    },
   };
 
   factory Series.fromJson(Map<String, Object?> json) => Series(
+    libraryId: switch (json['libraryId']) {
+      final String value when value.trim().isNotEmpty => value,
+      _ => null,
+    },
     url: json['url'] as String,
     title: json['title'] as String,
     customTitle: json['customTitle'] as String?,
@@ -203,13 +236,28 @@ class Series {
     saved: json['saved'] as bool? ?? false,
     downloadFolderTreeUri: json['downloadFolderTreeUri'] as String?,
     useMainDownloadFolder: json['useMainDownloadFolder'] as bool? ?? false,
+    websiteLink: switch (json['websiteLink']) {
+      final Map value => WebsiteLink.fromJson(Map<String, Object?>.from(value)),
+      _ => null,
+    },
+    manualChapters: {
+      for (final entry
+          in switch (json['manualChapters']) {
+            final Map value => value.entries,
+            _ => const <MapEntry<dynamic, dynamic>>[],
+          })
+        if (entry.value is Map)
+          entry.key as String: ManualChapterMark.fromJson(
+            Map<String, Object?>.from(entry.value as Map),
+          ),
+    },
   );
 }
 
 /// Series, reading progress and settings, kept in one app-private JSON file.
 class Library {
   Library(this._file) {
-    _load();
+    if (_load()) unawaited(save());
   }
 
   final File _file;
@@ -251,15 +299,19 @@ class Library {
   List<Series> get shelf =>
       series.values.where((it) => it.inLibrary).toList()..sort((a, b) => b.openedAt.compareTo(a.openedAt));
 
-  void _load() {
-    if (!_file.existsSync()) return;
+  /// Loads stored state. Returns true when legacy records needed a new stable ID.
+  bool _load() {
+    if (!_file.existsSync()) return false;
+    var migrated = false;
     try {
       final json = jsonDecode(_file.readAsStringSync()) as Map<String, Object?>;
       for (final item in (json['series'] as List).cast<Map<String, Object?>>()) {
+        final storedId = item['libraryId'];
         final entry = Series.fromJson(item);
+        if (storedId is! String || storedId.trim().isEmpty) migrated = true;
         series[entry.url] = entry;
       }
-      _removed.addAll((json['removed'] as List).cast<String>());
+      _removed.addAll((json['removed'] as List? ?? const []).cast<String>());
       destinationUri = json['destinationUri'] as String?;
       destinationName = json['destinationName'] as String?;
       localFolderUri = json['localFolderUri'] as String?;
@@ -288,7 +340,9 @@ class Library {
       // Keep the unreadable file for inspection instead of overwriting it.
       _file.renameSync('${_file.path}.corrupt');
       series.clear();
+      return false;
     }
+    return migrated;
   }
 
   /// Queues a durable write. The JSON encode and disk write run on a background
@@ -383,21 +437,39 @@ class Library {
           return candidates != null && candidates.length == 1 ? candidates.single : null;
         }
 
-        fresh
-          ..title = old.customTitle ?? fresh.title
-          ..openedAt = old.openedAt
-          ..customCoverPath = old.customCoverPath
-          ..customTitle = old.customTitle;
-        for (final chapter in fresh.chapters) {
+        final kept = Series(
+          libraryId: old.libraryId,
+          url: fresh.url,
+          title: old.customTitle ?? fresh.title,
+          customTitle: old.customTitle,
+          coverUrl: fresh.coverUrl,
+          customCoverPath: old.customCoverPath,
+          description: fresh.description,
+          chapters: fresh.chapters,
+          folders: fresh.folders,
+          downloads: fresh.downloads,
+          pages: fresh.pages,
+          read: fresh.read,
+          lastChapterUrl: fresh.lastChapterUrl,
+          openedAt: old.openedAt,
+          saved: fresh.saved,
+          downloadFolderTreeUri: fresh.downloadFolderTreeUri,
+          useMainDownloadFolder: fresh.useMainDownloadFolder,
+          websiteLink: old.websiteLink,
+          manualChapters: {...old.manualChapters},
+        );
+        for (final chapter in kept.chapters) {
           final previousUrl = oldChapterUrl(chapter);
           if (previousUrl == null) continue;
           final page = old.pages[previousUrl];
-          if (page != null) fresh.pages[chapter.url] = page;
-          if (old.read.contains(previousUrl)) fresh.read.add(chapter.url);
-          if (old.lastChapterUrl == previousUrl) fresh.lastChapterUrl = chapter.url;
+          if (page != null) kept.pages[chapter.url] = page;
+          if (old.read.contains(previousUrl)) kept.read.add(chapter.url);
+          if (old.lastChapterUrl == previousUrl) kept.lastChapterUrl = chapter.url;
         }
+        series[kept.url] = kept;
+      } else {
+        series[fresh.url] = fresh;
       }
-      series[fresh.url] = fresh;
     }
     await save();
   }

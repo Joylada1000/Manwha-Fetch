@@ -51,7 +51,7 @@ Future<PlatformInfo> platformInfo() async {
     totalMem: info['totalMem'] as int? ?? 0,
     isLowRamDevice: info['isLowRamDevice'] as bool? ?? false,
     memoryClass: info['memoryClass'] as int? ?? 0,
-    appVersion: info['appVersion'] as String? ?? '0.2.12 (23)',
+    appVersion: info['appVersion'] as String? ?? '0.2.13 (24)',
   );
 }
 

@@ -143,6 +143,17 @@ jobs start it without a view.
 
 ## Version notes
 
+- **0.2.13:** Long-pressing any Library cover opens a three-action menu: **Link Website**,
+  **Rename**, and **Change Cover**. Link Website searches the existing Discover sources or
+  accepts a pasted source link, confirms the match, and stores the website relationship
+  separately from real downloads. You can manually mark chapters as downloaded elsewhere,
+  refresh the website chapter list, see newly detected chapters, mark updates seen, change
+  websites, or unlink. Manual marks use the story's stable library ID, survive rescans,
+  relinking, restarts, and cache clearing, and never auto-mark the linked chapter list or
+  replace existing downloaded files. Matching prefers stable chapter IDs and canonical URLs,
+  with number-only fallback for local libraries only when numbering is compatible and
+  unambiguous. Combined downloaded counts and status labels show both file and manual
+  origins, while reading, deleting, and renaming remain tied to real files.
 - **0.2.12:** Discover now has a sliding source selector for MangaDex, Go-Manga and
   Up-Manga. MangaDex keeps its API search and language filter; Go-Manga and Up-Manga
   search and browse their public HTML catalogs with the same pagination, retry and

@@ -213,6 +213,6 @@ void main() {
 
     expect(find.text('About'), findsOneWidget);
     expect(find.text('App version'), findsOneWidget);
-    expect(find.text('0.2.12 (23)'), findsOneWidget);
+    expect(find.text('0.2.13 (24)'), findsOneWidget);
   });
 }

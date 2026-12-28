@@ -4,11 +4,14 @@ import '../app_controller.dart';
 import '../batch_model.dart';
 import '../chapter.dart';
 import '../failures.dart';
+import '../library/chapter_availability.dart';
 import '../library/library.dart';
 import '../library/story_folders.dart';
 import '../manga_dex_language.dart';
 import 'reader_screen.dart';
+import 'story_actions.dart';
 import 'theme.dart';
+import 'website_link_screen.dart';
 import 'widgets.dart';
 
 void openSeries(
@@ -105,8 +108,8 @@ class _SeriesScreenState extends State<SeriesScreen> {
 
   Future<void> _download(Series series) async {
     final chapters = [
-      for (final it in series.chapters)
-        if (_selected.contains(it.url)) it,
+      for (final row in chapterAvailability(series))
+        if (_selected.contains(row.chapter.url)) row.chapter,
     ];
     final started = await _controller.download(
       series,
@@ -123,13 +126,6 @@ class _SeriesScreenState extends State<SeriesScreen> {
       context,
       problem ?? (started ? 'Added to downloads.' : 'Download not started.'),
     );
-  }
-
-  Future<void> _changeCover(Series series) async {
-    final changed = await _controller.chooseCover(series);
-    if (!mounted || changed) return;
-    final problem = _controller.problem;
-    if (problem != null) showProblem(context, problem);
   }
 
   Future<void> _downloadCover(BuildContext context, Series series) async {
@@ -152,7 +148,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
     final current = series.downloads[chapter.url]!.name;
     final name = await showDialog<String>(
       context: context,
-      builder: (_) => _RenameDialog(
+      builder: (_) => StoryRenameDialog(
         title: 'Rename chapter',
         label: 'File name',
         initialValue: current,
@@ -177,24 +173,6 @@ class _SeriesScreenState extends State<SeriesScreen> {
       return;
     }
     setState(() => _destinationOverride = folder);
-  }
-
-  Future<void> _renameStory(BuildContext context, Series series) async {
-    final name = await showDialog<String>(
-      context: context,
-      builder: (_) => _RenameDialog(
-        title: 'Rename story',
-        label: 'Title',
-        initialValue: series.title,
-      ),
-    );
-    if (name == null || name.trim().isEmpty) return;
-    final changed = await _controller.renameSeries(series, name);
-    if (!changed) {
-      if (!context.mounted) return;
-      final problem = _controller.problem;
-      if (problem != null) showProblem(context, problem);
-    }
   }
 
   Future<void> _confirmRemove(Series series, MangaChapter chapter) async {
@@ -240,14 +218,15 @@ class _SeriesScreenState extends State<SeriesScreen> {
                 ),
         );
       }
-      final chapters = _newestFirst
-          ? series.chapters.reversed.toList()
-          : series.chapters;
+      final availability = chapterAvailability(series);
+      final rows = _newestFirst
+          ? availability.reversed.toList()
+          : availability;
       final waiting = [
-        for (final it in series.chapters)
-          if (!series.downloads.containsKey(it.url) &&
-              _controller.stateOf(series, it.url) == null)
-            it.url,
+        for (final row in availability)
+          if (!row.downloaded &&
+              _controller.stateOf(series, row.chapter.url) == null)
+            row.chapter.url,
       ];
       return Scaffold(
         appBar: AppBar(
@@ -257,7 +236,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
               IconButton(
                 tooltip: 'Rename story',
                 icon: const Icon(Icons.edit_outlined),
-                onPressed: () => _renameStory(context, series),
+                onPressed: () => renameStory(context, _controller, series),
               ),
           ],
         ),
@@ -284,7 +263,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        '${series.chapters.length} chapters',
+                        '${availability.length} chapters',
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
@@ -321,9 +300,9 @@ class _SeriesScreenState extends State<SeriesScreen> {
               ),
             ),
             SliverList.builder(
-              itemCount: chapters.length,
+              itemCount: rows.length,
               itemBuilder: (context, index) =>
-                  _chapterRow(series, chapters[index]),
+                  _chapterRow(series, rows[index]),
             ),
           ],
         ),
@@ -388,7 +367,9 @@ class _SeriesScreenState extends State<SeriesScreen> {
           ),
           if (widget.fromLibrary)
             OutlinedButton.icon(
-              onPressed: _controller.busy ? null : () => _changeCover(series),
+              onPressed: _controller.busy
+                  ? null
+                  : () => changeStoryCover(context, _controller, series),
               icon: const Icon(Icons.add_photo_alternate_outlined),
               label: Text(series.hasCustomCover ? 'Change cover' : 'Add cover'),
             )
@@ -399,6 +380,17 @@ class _SeriesScreenState extends State<SeriesScreen> {
                   : () => _downloadCover(context, series),
               icon: const Icon(Icons.download_outlined),
               label: const Text('Download story cover'),
+            ),
+          if (series.websiteLink case final link?)
+            OutlinedButton.icon(
+              onPressed: () =>
+                  openLinkedWebsite(context, _controller, series.url),
+              icon: const Icon(Icons.link),
+              label: Text(
+                link.newChapterIds.isEmpty
+                    ? 'Linked website'
+                    : '${link.newChapterIds.length} new chapter${link.newChapterIds.length == 1 ? '' : 's'}',
+              ),
             ),
           if (next != null)
             FilledButton.icon(
@@ -415,8 +407,10 @@ class _SeriesScreenState extends State<SeriesScreen> {
     );
   }
 
-  Widget _chapterRow(Series series, MangaChapter chapter) {
-    final downloaded = series.downloads.containsKey(chapter.url);
+  Widget _chapterRow(Series series, ChapterAvailability row) {
+    final chapter = row.chapter;
+    final fileAvailable = row.fileAvailable;
+    final downloaded = row.downloaded;
     final state = _controller.stateOf(series, chapter.url);
     final read = series.read.contains(chapter.url);
     final details = [
@@ -424,6 +418,10 @@ class _SeriesScreenState extends State<SeriesScreen> {
       if (chapter.language case final code?) mangaDexLanguageLabel(code),
       ...chapter.scanlationGroupCredits,
       if (chapter.mangaDexChapterId != null) 'MangaDex',
+      if (row.fileAvailable) 'Downloaded',
+      if (row.manuallyMarked) 'Marked manually',
+      if (row.isNew) 'New on website',
+      if (row.orphanMark) 'No longer listed on website',
     ].join(' • ');
     if (series.isLocal) {
       return ListTile(
@@ -431,56 +429,62 @@ class _SeriesScreenState extends State<SeriesScreen> {
           chapter.title.trim().isEmpty ? 'Chapter' : chapter.title,
           style: TextStyle(color: read ? faint : null),
         ),
-        trailing: Icon(
-          read ? Icons.check_circle_outline : Icons.chevron_right,
-          color: read ? faint : accent,
-        ),
-        onTap: () => openReader(context, _controller, series, chapter.url),
+        subtitle: row.manuallyMarked || row.isNew || row.orphanMark
+            ? Text(details, style: const TextStyle(color: faint, fontSize: 12))
+            : null,
+        trailing: row.manuallyMarked && !fileAvailable
+            ? const Tooltip(
+                message: 'Downloaded externally. Manage in linked website.',
+                child: Icon(Icons.offline_pin, color: accent),
+              )
+            : fileAvailable
+            ? Icon(read ? Icons.check_circle_outline : Icons.chevron_right, color: read ? faint : accent)
+            : const Tooltip(
+                message: 'Not downloaded.',
+                child: Icon(Icons.cloud_outlined, color: faint),
+              ),
+        onTap: row.playable ? () => openReader(context, _controller, series, chapter.url) : null,
       );
     }
     final selectable = !downloaded && state == null;
-    void toggle() => setState(
-      () => _selected.remove(chapter.url) || _selected.add(chapter.url),
-    );
+    void toggle() => setState(() => _selected.remove(chapter.url) || _selected.add(chapter.url));
+    final trailing = fileAvailable
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                tooltip: 'Rename chapter file',
+                icon: const Icon(Icons.drive_file_rename_outline, color: accent),
+                onPressed: () => _renameChapter(context, series, chapter),
+              ),
+              IconButton(
+                tooltip: 'Delete download',
+                icon: const Icon(Icons.offline_pin, color: accent),
+                onPressed: () => _confirmRemove(series, chapter),
+              ),
+            ],
+          )
+        : row.manuallyMarked
+        ? const Tooltip(
+            message: 'Downloaded externally. Manage in linked website.',
+            child: Padding(
+              padding: EdgeInsets.all(12),
+              child: Icon(Icons.offline_pin, color: accent),
+            ),
+          )
+        : state != null && state != ChapterRunState.complete
+        ? Text(state.name, style: const TextStyle(color: faint, fontSize: 12))
+        : Checkbox(value: _selected.contains(chapter.url), onChanged: (_) => toggle());
     return ListTile(
       selected: _selected.contains(chapter.url),
       title: Text(
         chapter.title.trim().isEmpty ? 'Chapter' : chapter.title,
         style: TextStyle(color: read ? faint : null),
       ),
-      subtitle: Text(
-        details,
-        style: const TextStyle(color: faint, fontSize: 12),
-      ),
-      onTap: downloaded
-          ? () => openReader(context, _controller, series, chapter.url)
-          : (selectable ? toggle : null),
-      onLongPress: downloaded ? () => _confirmRemove(series, chapter) : null,
-      trailing: downloaded
-          ? Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  tooltip: 'Rename chapter file',
-                  icon: const Icon(
-                    Icons.drive_file_rename_outline,
-                    color: accent,
-                  ),
-                  onPressed: () => _renameChapter(context, series, chapter),
-                ),
-                IconButton(
-                  tooltip: 'Delete download',
-                  icon: const Icon(Icons.offline_pin, color: accent),
-                  onPressed: () => _confirmRemove(series, chapter),
-                ),
-              ],
-            )
-          : state != null && state != ChapterRunState.complete
-          ? Text(state.name, style: const TextStyle(color: faint, fontSize: 12))
-          : Checkbox(
-              value: _selected.contains(chapter.url),
-              onChanged: (_) => toggle(),
-            ),
+      subtitle: Text(details, style: const TextStyle(color: faint, fontSize: 12)),
+      onTap: fileAvailable ? () => openReader(context, _controller, series, chapter.url) : (selectable ? toggle : null),
+      onLongPress: fileAvailable ? () => _confirmRemove(series, chapter) : null,
+      trailing: trailing,
     );
   }
 
@@ -560,54 +564,5 @@ class _SeriesScreenState extends State<SeriesScreen> {
         ),
       ),
     ),
-  );
-}
-
-/// Owns its text controller for the dialog route's full lifetime, including
-/// its closing transition, so the field is never rebuilt after disposal.
-class _RenameDialog extends StatefulWidget {
-  const _RenameDialog({
-    required this.title,
-    required this.label,
-    required this.initialValue,
-  });
-
-  final String title;
-  final String label;
-  final String initialValue;
-
-  @override
-  State<_RenameDialog> createState() => _RenameDialogState();
-}
-
-class _RenameDialogState extends State<_RenameDialog> {
-  late final _field = TextEditingController(text: widget.initialValue);
-
-  @override
-  void dispose() {
-    _field.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.title),
-    content: TextField(
-      controller: _field,
-      autofocus: true,
-      maxLength: 120,
-      decoration: InputDecoration(labelText: widget.label),
-      onSubmitted: (value) => Navigator.pop(context, value),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
-      ),
-      FilledButton(
-        onPressed: () => Navigator.pop(context, _field.text),
-        child: const Text('Rename'),
-      ),
-    ],
   );
 }

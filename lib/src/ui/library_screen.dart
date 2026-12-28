@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../app_controller.dart';
+import '../library/chapter_availability.dart';
 import '../library/library.dart';
+import 'library_story_menu.dart';
 import 'reader_screen.dart';
 import 'series_screen.dart';
+import 'story_actions.dart';
 import 'theme.dart';
+import 'website_link_screen.dart';
 import 'widgets.dart';
 
 class LibraryScreen extends StatelessWidget {
@@ -61,6 +65,31 @@ class LibraryScreen extends StatelessWidget {
     },
   );
 
+  Future<void> _openStoryMenu(
+    BuildContext context,
+    AppController controller,
+    Series series,
+  ) async {
+    final action = await showLibraryStoryMenu(context, series);
+    if (!context.mounted || action == null) return;
+    final current = controller.library.series[series.url];
+    if (current == null) {
+      showProblem(context, 'This library story is no longer available.');
+      return;
+    }
+    switch (action) {
+      case LibraryStoryAction.linkWebsite:
+        await openWebsiteLinkFlow(context, controller, current.url);
+        break;
+      case LibraryStoryAction.rename:
+        await renameStory(context, controller, current);
+        break;
+      case LibraryStoryAction.changeCover:
+        await changeStoryCover(context, controller, current);
+        break;
+    }
+  }
+
   Widget _shelf(List<Series> shelf) {
     final current = shelf
         .where(
@@ -80,19 +109,25 @@ class LibraryScreen extends StatelessWidget {
             itemCount: shelf.length,
             itemBuilder: (context, index) {
               final series = shelf[index];
-              final count = series.downloads.length;
+              final available = chapterAvailability(series);
+              final count = available.where((it) => it.downloaded).length;
               return SeriesTile(
                 title: series.title,
                 coverUrl: series.displayCoverUrl,
                 subtitle: series.isLocal
-                    ? 'Local • ${series.chapters.length} chapters'
+                    ? (count == 0
+                          ? 'Local • ${series.chapters.length} chapters'
+                          : 'Local • $count downloaded')
                     : (count == 0 ? 'Saved' : '$count downloaded'),
+                newChapters: series.websiteLink?.newChapterIds.length ?? 0,
                 onTap: () => openSeries(
                   context,
                   controller,
                   series.url,
                   fromLibrary: true,
                 ),
+                onLongPress: () =>
+                    _openStoryMenu(context, controller, series),
               );
             },
           ),

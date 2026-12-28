@@ -13,11 +13,15 @@ import 'cover_image.dart';
 import 'download_queue.dart';
 import 'failures.dart';
 import 'library/catalog.dart';
+import 'library/chapter_availability.dart';
 import 'library/chapter_pages.dart';
 import 'library/library.dart';
 import 'library/library_folders.dart';
 import 'library/local_library.dart';
 import 'library/story_folders.dart';
+import 'library/website_links.dart';
+import 'manga_dex_language.dart';
+import 'manga_source.dart';
 import 'publication.dart';
 import 'random_id.dart';
 
@@ -45,7 +49,7 @@ class AppController extends ChangeNotifier {
     this.folderAccess,
     this.createFolder,
     this.openFolder,
-    this.appVersion = '0.2.12 (23)',
+    this.appVersion = '0.2.13 (24)',
     this.pageWindowBudgetBytes = 128 * 1024 * 1024,
   });
 
@@ -75,6 +79,9 @@ class AppController extends ChangeNotifier {
 
   /// Serializes automatic story-folder decisions across concurrent downloads.
   final _storyFolderLock = AsyncMutex();
+
+  /// Serializes website links/manual marks with each other.
+  final _linkLock = AsyncMutex();
 
   FolderCreator? get _folderCreator =>
       createFolder ??
@@ -931,6 +938,7 @@ class AppController extends ChangeNotifier {
       );
     }
     await requestNotifications();
+    final manuallyMarked = manuallyMarkedChapterUrls(series);
     library.save();
     final added = await queue.add(
       BatchRequest(
@@ -940,6 +948,7 @@ class AppController extends ChangeNotifier {
         chapters: [
           for (final it in chapters)
             if (!series.downloads.containsKey(it.url) &&
+                !manuallyMarked.contains(it.url) &&
                 stateOf(series, it.url) == null)
               it,
         ],
@@ -1000,6 +1009,213 @@ class AppController extends ChangeNotifier {
     );
     notifyListeners();
     return series;
+  }
+
+  static List<WebsiteChapter> _websiteChapters(MangaSource source, Iterable<MangaChapter> chapters) {
+    final seen = <String>{};
+    return [
+      for (final chapter in chapters)
+        if (seen.add(websiteChapterId(source, chapter))) WebsiteChapter.fromChapter(source, chapter),
+    ];
+  }
+
+  /// Fetches [websiteUrl] through the existing catalog and atomically replaces
+  /// the story's website relationship. A failed fetch leaves the old link,
+  /// chapter snapshot, manual marks, and real downloads untouched.
+  Future<bool> linkWebsite(String seriesUrl, String websiteUrl) async {
+    problem = null;
+    try {
+      final language = library.mangaDexLanguage;
+      final source = MangaUrlPolicy.sourceForStory(websiteUrl);
+      final fetched = await catalog.fetch(websiteUrl, language: language);
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final canonicalUrl = canonicalWebsiteUrl(websiteUrl);
+      final storyId = websiteStoryId(source, websiteUrl);
+      final chapters = _websiteChapters(source, fetched.chapters);
+      await _linkLock.withLock(() async {
+        final target = library.series[seriesUrl];
+        if (target == null) {
+          throw const PermanentBatchFailure('This library story is no longer available.');
+        }
+        final previous = target.websiteLink;
+        final same = previous != null && previous.source == source.name && previous.storyId == storyId;
+        target.websiteLink = WebsiteLink(
+          source: source.name,
+          storyId: storyId,
+          url: canonicalUrl,
+          title: fetched.title,
+          language: language.code,
+          linkedAt: same ? previous.linkedAt : now,
+          updatedAt: now,
+          lastCheckedAt: now,
+          chapters: chapters,
+        );
+        library.save();
+        await library.flush();
+      });
+      notifyListeners();
+      return true;
+    } catch (failure) {
+      problem = failureMessage(failure) ?? 'Could not link the website for this story.';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Refreshes the current link's chapter snapshot. First-seen additions are
+  /// recorded as updates; chapters are never marked downloaded automatically.
+  Future<bool> refreshWebsiteLink(String seriesUrl) async {
+    problem = null;
+    try {
+      final before = library.series[seriesUrl]?.websiteLink;
+      if (before == null) {
+        throw const PermanentBatchFailure('This story has no linked website.');
+      }
+      final source = MangaUrlPolicy.sourceForStory(before.url);
+      final language = MangaDexLanguage.tryParse(before.language) ?? library.mangaDexLanguage;
+      final fetched = await catalog.fetch(before.url, language: language);
+      final chapters = _websiteChapters(source, fetched.chapters);
+      final now = DateTime.now().millisecondsSinceEpoch;
+      await _linkLock.withLock(() async {
+        final target = library.series[seriesUrl];
+        final current = target?.websiteLink;
+        if (target == null ||
+            current == null ||
+            current.source != before.source ||
+            current.storyId != before.storyId ||
+            current.url != before.url) {
+          throw const PermanentBatchFailure('The linked website changed while it was refreshing.');
+        }
+        final oldIds = {for (final chapter in current.chapters) chapter.chapterId};
+        final freshIds = {for (final chapter in chapters) chapter.chapterId};
+        final updates = {
+          for (final id in current.newChapterIds)
+            if (freshIds.contains(id)) id,
+          for (final id in freshIds)
+            if (!oldIds.contains(id)) id,
+        }.toList();
+        target.websiteLink = WebsiteLink(
+          source: current.source,
+          storyId: current.storyId,
+          url: current.url,
+          title: fetched.title,
+          language: language.code,
+          linkedAt: current.linkedAt,
+          updatedAt: now,
+          lastCheckedAt: now,
+          chapters: chapters,
+          newChapterIds: updates,
+        );
+        library.save();
+        await library.flush();
+      });
+      notifyListeners();
+      return true;
+    } catch (failure) {
+      problem = failureMessage(failure) ?? 'Could not refresh the linked website.';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<void> acknowledgeWebsiteUpdates(String seriesUrl) async {
+    problem = null;
+    try {
+      await _linkLock.withLock(() async {
+        final target = library.series[seriesUrl];
+        final link = target?.websiteLink;
+        if (target == null || link == null || link.newChapterIds.isEmpty) return;
+        target.websiteLink = WebsiteLink(
+          source: link.source,
+          storyId: link.storyId,
+          url: link.url,
+          title: link.title,
+          language: link.language,
+          linkedAt: link.linkedAt,
+          updatedAt: link.updatedAt,
+          lastCheckedAt: link.lastCheckedAt,
+          chapters: link.chapters,
+        );
+        library.save();
+        await library.flush();
+        notifyListeners();
+      });
+    } catch (failure) {
+      problem = failureMessage(failure) ?? 'Could not mark website updates as seen.';
+      notifyListeners();
+    }
+  }
+
+  /// Removes only the website relationship. Manual marks, real downloads, and
+  /// chapter progress remain stored.
+  Future<bool> unlinkWebsite(String seriesUrl) async {
+    problem = null;
+    try {
+      await _linkLock.withLock(() async {
+        final target = library.series[seriesUrl];
+        if (target == null || target.websiteLink == null) return;
+        target.websiteLink = null;
+        library.save();
+        await library.flush();
+      });
+      notifyListeners();
+      return true;
+    } catch (failure) {
+      problem = failureMessage(failure) ?? 'Could not unlink the website for this story.';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Replaces the manual marks belonging to the current link with [selected].
+  /// Marks for other websites/entries and all real downloads are untouched.
+  Future<bool> saveManualChapterMarks(String seriesUrl, Set<String> selectedChapterIds) async {
+    problem = null;
+    try {
+      await _linkLock.withLock(() async {
+        final target = library.series[seriesUrl];
+        final link = target?.websiteLink;
+        if (target == null || link == null) {
+          throw const PermanentBatchFailure('This story has no linked website.');
+        }
+        final existing = {for (final mark in currentLinkMarks(target)) mark.chapterId: mark};
+        final available = {for (final chapter in linkedWebsiteChapters(target)) chapter.chapterId: chapter};
+        final now = DateTime.now().millisecondsSinceEpoch;
+        final remove = [
+          for (final mark in currentLinkMarks(target))
+            if (!selectedChapterIds.contains(mark.chapterId)) mark.key,
+        ];
+        for (final key in remove) {
+          target.manualChapters.remove(key);
+        }
+        for (final id in selectedChapterIds) {
+          if (existing.containsKey(id)) continue;
+          final chapter = available[id];
+          if (chapter == null) continue;
+          final mark = ManualChapterMark(
+            libraryId: target.libraryId,
+            source: link.source,
+            storyId: link.storyId,
+            chapterId: chapter.chapterId,
+            url: chapter.url,
+            title: chapter.title,
+            number: chapter.number,
+            language: chapter.language,
+            groups: chapter.groups,
+            markedAt: now,
+          );
+          target.manualChapters[mark.key] = mark;
+        }
+        library.save();
+        await library.flush();
+      });
+      notifyListeners();
+      return true;
+    } catch (failure) {
+      problem = failureMessage(failure) ?? 'Could not save the downloaded chapter selections.';
+      notifyListeners();
+      return false;
+    }
   }
 
   static const _coverExtensions = {'jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'};
